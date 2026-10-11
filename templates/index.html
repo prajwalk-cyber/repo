@@ -1,16 +1,147 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="mono-noir">
+<html lang="en" data-theme="architect-cement">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Pesitm Anonymous Board</title>
+  <meta name="referrer" content="no-referrer-when-downgrade">
+  <title>AfterClass - Anonymous Campus Board</title>
+  <meta name="description" content="AfterClass - Real-time anonymous campus chat, stream channels, and community board. Simple. Clean. Focused.">
+  <meta name="keywords" content="AfterClass, afterclassbond, anonymous chat, campus social, anonymous discussions, college community">
+
+  <!-- Favicons for Google Search, Mobile Devices, and Browsers -->
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="icon" type="image/svg+xml" href="/afterclass-logo.svg">
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
+  <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png">
+  <link rel="icon" type="image/png" sizes="144x144" href="/favicon-144x144.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/android-chrome-192x192.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <meta name="theme-color" content="#0d0f14">
+
+  <!-- Open Graph / Social Sharing -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://afterclass.bond/">
+  <meta property="og:site_name" content="AfterClass">
+  <meta property="og:title" content="AfterClass - Simple. Clean. Focused.">
+  <meta property="og:description" content="Real-time anonymous campus chat and community board. Join conversations anonymously with unique animal identities.">
+  <meta property="og:image" content="https://afterclass.bond/afterclass-logo.png">
+  <meta property="og:image:secure_url" content="https://afterclass.bond/afterclass-logo.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="512">
+  <meta property="og:image:height" content="512">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:url" content="https://afterclass.bond/">
+  <meta name="twitter:title" content="AfterClass - Anonymous Campus Chat">
+  <meta name="twitter:description" content="Simple. Clean. Focused. Anonymous campus discussions and streams.">
+  <meta name="twitter:image" content="https://afterclass.bond/afterclass-logo.png">
+
+  <!-- Google Search & Knowledge Graph Logo Schema -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://afterclass.bond/#website",
+        "url": "https://afterclass.bond/",
+        "name": "AfterClass",
+        "alternateName": ["afterclassbond", "AfterClass Bond", "Sep Anonymous Board"],
+        "description": "Simple. Clean. Focused. Real-time anonymous campus chat and community board.",
+        "publisher": {
+          "@id": "https://afterclass.bond/#organization"
+        }
+      },
+      {
+        "@type": "Organization",
+        "@id": "https://afterclass.bond/#organization",
+        "name": "AfterClass",
+        "url": "https://afterclass.bond/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://afterclass.bond/afterclass-logo.png",
+          "width": 512,
+          "height": 512
+        }
+      },
+      {
+        "@type": "WebApplication",
+        "name": "AfterClass",
+        "url": "https://afterclass.bond/",
+        "description": "Simple. Clean. Focused. Real-time anonymous campus chat and community board.",
+        "applicationCategory": "SocialNetworkingApplication",
+        "operatingSystem": "All",
+        "image": "https://afterclass.bond/afterclass-logo.png",
+        "screenshot": "https://afterclass.bond/final-image.jpg"
+      }
+    ]
+  }
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="dns-prefetch" href="https://fonts.googleapis.com">
+  <link rel="dns-prefetch" href="https://fonts.gstatic.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/css/style.css?v={{ cache_v }}">
+  <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+  <link rel="preconnect" href="https://api.afterclass.bond" crossorigin>
+  <link rel="dns-prefetch" href="https://api.afterclass.bond">
+  <script defer src="/static/vendor/ethers.umd.min.js"></script>
+  <script>
+    window.__SERVER_IDENTITY = {
+      name: {{ (animal.handle if animal else '') | tojson }},
+      avatar: {{ (animal.avatar_url if animal else '') | tojson }},
+      id: {{ (public_id if public_id else '') | tojson }},
+      session_id: {{ (session_id if session_id else '') | tojson }},
+      sci_name: {{ (animal.sci_name if animal and animal.sci_name else '') | tojson }},
+      is_vip: {{ (is_vip if is_vip is defined else false) | tojson }},
+      is_reserved: {{ (is_reserved if is_reserved is defined else false) | tojson }},
+      premium_features: {{ (premium_features if premium_features is defined else []) | tojson }}
+    };
+  </script>
 </head>
 <body>
 
-  <!-- Reusable Vector Icon Sprite Sheet (Zero-CDN, High-DPI, Accessible SVG) -->
-  <svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+    <svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
     <defs>
+      <symbol id="icon-gamepad" viewBox="0 0 24 24">
+        <rect x="2" y="6" width="20" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="2"/>
+        <line x1="6" y1="12" x2="10" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        <line x1="8" y1="10" x2="8" y2="14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        <line x1="15" y1="13" x2="15.01" y2="13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        <line x1="18" y1="11" x2="18.01" y2="11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="icon-smartphone" viewBox="0 0 24 24">
+        <rect x="5" y="2" width="14" height="20" rx="2" ry="2" fill="none" stroke="currentColor" stroke-width="2"/>
+        <line x1="12" y1="18" x2="12.01" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="icon-plus" viewBox="0 0 24 24">
+        <line x1="12" y1="5" x2="12" y2="19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        <line x1="5" y1="12" x2="19" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="icon-thumbs-up" viewBox="0 0 24 24">
+        <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="icon-thumbs-down" viewBox="0 0 24 24">
+        <path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="icon-chevron-down" viewBox="0 0 24 24">
+        <polyline points="6 9 12 15 18 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="icon-chevron-up" viewBox="0 0 24 24">
+        <polyline points="18 15 12 9 6 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="icon-download" viewBox="0 0 24 24">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" fill="none" stroke="currentColor" stroke-width="2"/>
+        <polyline points="7 10 12 15 17 10" fill="none" stroke="currentColor" stroke-width="2"/>
+        <line x1="12" y1="15" x2="12" y2="3" stroke="currentColor" stroke-width="2"/>
+      </symbol>
       <symbol id="icon-crown" viewBox="0 0 24 24">
         <path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7z"/>
         <path d="M4 20h16"/>
@@ -38,6 +169,10 @@
       <symbol id="icon-arrow-left" viewBox="0 0 24 24">
         <line x1="19" y1="12" x2="5" y2="12"/>
         <polyline points="12 19 5 12 12 5"/>
+      </symbol>
+      <symbol id="icon-arrow-down" viewBox="0 0 24 24">
+        <line x1="12" y1="5" x2="12" y2="19"/>
+        <polyline points="19 12 12 19 5 12"/>
       </symbol>
       <symbol id="icon-megaphone" viewBox="0 0 24 24">
         <path d="m3 11 18-5v12L3 14v-3z"/>
@@ -142,6 +277,16 @@
         <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
         <circle cx="12" cy="13" r="4"/>
       </symbol>
+      <symbol id="icon-shield-check" viewBox="0 0 24 24">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        <path d="m9 12 2 2 4-4"/>
+      </symbol>
+      <symbol id="icon-maximize" viewBox="0 0 24 24">
+        <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+      </symbol>
+      <symbol id="icon-minimize" viewBox="0 0 24 24">
+        <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/>
+      </symbol>
       <symbol id="icon-mail" viewBox="0 0 24 24">
         <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
         <polyline points="22 6 12 13 2 6"/>
@@ -222,10 +367,19 @@
       <symbol id="icon-star" viewBox="0 0 24 24">
         <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
       </symbol>
+      <symbol id="icon-maximize" viewBox="0 0 24 24">
+        <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+      </symbol>
+      <symbol id="icon-minimize" viewBox="0 0 24 24">
+        <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/>
+      </symbol>
+      <symbol id="icon-alert-triangle" viewBox="0 0 24 24">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+        <line x1="12" y1="9" x2="12" y2="13"/>
+        <line x1="12" y1="17" x2="12.01" y2="17"/>
+      </symbol>
 
-      <!-- Bespoke Uncommon Department & Stream Icons -->
-      <!-- 1. Public Board: Atmospheric Broadcast Beacon / Radio Mast -->
-      <symbol id="icon-broadcast-beacon" viewBox="0 0 24 24">
+                  <symbol id="icon-broadcast-beacon" viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="2.5"/>
         <path d="M8.5 8.5a5 5 0 0 0 0 7"/>
         <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
@@ -235,8 +389,7 @@
         <path d="M9 22h6"/>
       </symbol>
 
-      <!-- 2. CSE Stream: Cyber Wafer Core / Microchip Matrix -->
-      <symbol id="icon-cyber-core" viewBox="0 0 24 24">
+            <symbol id="icon-cyber-core" viewBox="0 0 24 24">
         <rect x="4" y="4" width="16" height="16" rx="3"/>
         <rect x="9" y="9" width="6" height="6" rx="1.5"/>
         <line x1="9" y1="1" x2="9" y2="4"/>
@@ -250,23 +403,20 @@
         <circle cx="12" cy="12" r="1" fill="currentColor"/>
       </symbol>
 
-      <!-- 3. ECE Stream: Radio Frequency Waveform / Oscilloscope -->
-      <symbol id="icon-rf-wave" viewBox="0 0 24 24">
+            <symbol id="icon-rf-wave" viewBox="0 0 24 24">
         <path d="M2 12h3.5l2.5-7 4 14 3.5-10 2 5 2.5-2H22"/>
         <circle cx="12" cy="5" r="1.5" fill="currentColor"/>
         <path d="M8 3a6 6 0 0 1 8 0"/>
       </symbol>
 
-      <!-- 4. Mechanical Stream: Dual Planetary Interlocking Gears -->
-      <symbol id="icon-dual-gears" viewBox="0 0 24 24">
+            <symbol id="icon-dual-gears" viewBox="0 0 24 24">
         <circle cx="8.5" cy="8.5" r="2.5"/>
         <path d="M8.5 3v2m0 7v2M3 8.5h2m7 0h2m-1.4-3.6-1.4 1.4m-5 5-1.4 1.4m0-7.8 1.4 1.4m5 5 1.4 1.4"/>
         <circle cx="15.5" cy="15.5" r="2.5"/>
         <path d="M15.5 10v2m0 7v2M10 15.5h2m7 0h2m-1.4-3.6-1.4 1.4m-5 5-1.4 1.4m0-7.8 1.4 1.4m5 5 1.4 1.4"/>
       </symbol>
 
-      <!-- 5. Civil Stream: Structural Bridge Truss & Arch -->
-      <symbol id="icon-structural-arch" viewBox="0 0 24 24">
+            <symbol id="icon-structural-arch" viewBox="0 0 24 24">
         <line x1="1" y1="21" x2="23" y2="21"/>
         <path d="M4 21V6l8-4 8 4v15"/>
         <path d="M4 14h16"/>
@@ -276,16 +426,14 @@
         <line x1="20" y1="6" x2="4" y2="14"/>
       </symbol>
 
-      <!-- 6. Faculty: Academic Honors Crest & Mortarboard -->
-      <symbol id="icon-academic-crest" viewBox="0 0 24 24">
+            <symbol id="icon-academic-crest" viewBox="0 0 24 24">
         <polygon points="12 2 22 7.5 12 13 2 7.5 12 2"/>
         <path d="M6 10v6c0 2.2 2.7 4 6 4s6-1.8 6-4v-6"/>
         <path d="M22 7.5v8"/>
         <circle cx="22" cy="16.5" r="1" fill="currentColor"/>
       </symbol>
 
-      <!-- 7. Hostel: Campus Night Hearth Lantern -->
-      <symbol id="icon-night-lantern" viewBox="0 0 24 24">
+            <symbol id="icon-night-lantern" viewBox="0 0 24 24">
         <path d="M10 3h4"/>
         <path d="M12 1v2"/>
         <path d="M8 6h8l1.5 5H6.5z"/>
@@ -295,18 +443,20 @@
         <circle cx="12" cy="13.5" r="1.2" fill="currentColor"/>
       </symbol>
 
-      <!-- Bespoke Features & Groups Icons -->
-      <!-- 8. Find Someone: Cosmic Serendipity D20 Polyhedron -->
-      <symbol id="icon-serendipity" viewBox="0 0 24 24">
-        <polygon points="12 2 21.5 7.5 21.5 16.5 12 22 2.5 16.5 2.5 7.5 12 2"/>
-        <polyline points="2.5 7.5 12 13 21.5 7.5"/>
-        <line x1="12" y1="22" x2="12" y2="13"/>
-        <polyline points="12 2 12 13"/>
-        <circle cx="12" cy="8" r="1.5" fill="currentColor"/>
+      <symbol id="icon-radar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19.07 4.93A10 10 0 0 0 4.93 19.07"/>
+        <path d="M16.24 7.76A6 6 0 0 0 7.76 16.24"/>
+        <circle cx="12" cy="12" r="2" fill="currentColor"/>
+        <line x1="12" y1="12" x2="20" y2="4"/>
+      </symbol>
+      <symbol id="icon-serendipity" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19.07 4.93A10 10 0 0 0 4.93 19.07"/>
+        <path d="M16.24 7.76A6 6 0 0 0 7.76 16.24"/>
+        <circle cx="12" cy="12" r="2" fill="currentColor"/>
+        <line x1="12" y1="12" x2="20" y2="4"/>
       </symbol>
 
-      <!-- 9. My Groups: Inner Circle Constellation Triad -->
-      <symbol id="icon-constellation" viewBox="0 0 24 24">
+            <symbol id="icon-constellation" viewBox="0 0 24 24">
         <circle cx="12" cy="4" r="2.5"/>
         <circle cx="4.5" cy="18" r="2.5"/>
         <circle cx="19.5" cy="18" r="2.5"/>
@@ -316,8 +466,7 @@
         <circle cx="12" cy="13.5" r="1.5" fill="currentColor"/>
       </symbol>
 
-      <!-- 10. Share Link: Orbital Deep-Space Relay -->
-      <symbol id="icon-orbital-relay" viewBox="0 0 24 24">
+            <symbol id="icon-orbital-relay" viewBox="0 0 24 24">
         <path d="M5 21a16 16 0 0 1 0-22.6"/>
         <path d="M8.5 17.5a11 11 0 0 1 0-15.6"/>
         <path d="M12 14a6 6 0 0 1 0-8.5"/>
@@ -326,8 +475,7 @@
         <path d="M16 12.25v7.5l-3 2"/>
       </symbol>
 
-      <!-- 11. Anonymous Feedback: Confidential Sealed Drop Vault -->
-      <symbol id="icon-secret-envelope" viewBox="0 0 24 24">
+            <symbol id="icon-secret-envelope" viewBox="0 0 24 24">
         <rect x="2" y="4" width="20" height="16" rx="3"/>
         <path d="M22 7l-10 7L2 7"/>
         <circle cx="12" cy="14" r="2.5"/>
@@ -336,240 +484,456 @@
     </defs>
   </svg>
 
-  <!-- Fixed Top Header (Topbar + Rooms Navigation Bar) - Always Visible On Screen -->
   <div class="sticky-top-header">
-    <!-- Top Navigation Bar -->
     <nav class="topbar">
       <div class="topbar-left">
-        <a href="/" class="board-nav-link">PESITM</a>
+        <a href="/" class="board-nav-link" id="brand-link" onclick="if(window.location.pathname === '/' && typeof switchRoom === 'function'){ event.preventDefault(); if(typeof closeModals === 'function') closeModals(); if(typeof closeCampusGroupsDrawer === 'function') closeCampusGroupsDrawer(); if(typeof closeHamburgerMenu === 'function') closeHamburgerMenu(); switchRoom('main'); }">AfterClass</a>
         <span class="online-counter" id="online-count"><span class="online-pulse-dot"></span> 1 Online</span>
       </div>
 
       <div class="topbar-right">
-        {% if is_host %}
-        <!-- Host AI Co-Pilot Quick Access Button (Prominently Visible in Host Mode) -->
-        <button class="btn-top btn-host-ai-badge" id="btn-topbar-ai" onclick="openHostAiModal()" title="Open Qwen AI Co-Pilot &amp; Moderation Assistant">
-          <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-sparkles"></use></svg>
-          <span class="ai-badge-text">AI Mode</span>
+        <!-- Groups Topbar Tab (Desktop Only) -->
+        <button class="btn-top btn-topbar-groups desktop-only" id="btn-topbar-groups" onclick="openCampusGroupsDrawer()" title="Groups">
+          <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-users"></use></svg>
+          <span class="btn-label-text">Groups</span>
         </button>
-        {% endif %}
 
-        <!-- User's Assigned Real Animal Profile (Click to zoom like WhatsApp) -->
+
         <div class="my-identity-badge" title="Your assigned anonymous profile (Click to view full photo)" onclick="showMyProfileModal()" style="cursor:pointer;">
-          <img id="my-animal-avatar" src="/api/animal/snow_leopard" alt="Animal DP">
-          <span id="my-animal-name">Connecting...</span>
+          <img id="my-animal-avatar" src="{{ animal.avatar_url if animal else '/static/animals/snow_leopard.jpg' }}" alt="Animal DP" decoding="async" fetchpriority="high">
+          <span id="my-animal-name">{{ (animal.handle ~ (' <span class="vip-badge" style="font-size:9px; vertical-align:middle;" title="VIP Member (Permanent Reservation)">VIP 👑</span>' if is_vip else '')) | safe if animal else 'Connecting...' }}</span>
         </div>
 
-        <!-- My Groups Quick Button (Appears when user has joined groups) -->
-        <button class="btn-top btn-my-groups" id="btn-my-groups" onclick="openUserGroupsModal()" style="display:none;" title="View all your active private groups">
-          <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-constellation"></use></svg>
-          <span>Groups (<span id="user-groups-badge">0</span>)</span>
+        <!-- Find Someone (Primary Match Action Pill) -->
+        <button class="btn-top btn-find-someone" id="btn-top-find-someone" onclick="findSomeoneToChat()" style="display:inline-flex;" title="Match and chat with a random online student">
+          <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-shuffle"></use></svg>
+          <span class="btn-label-text">Find Someone</span>
         </button>
 
-        <!-- Hamburger Menu (3 lines) containing Streams, Find Someone, Groups, Feedback, Theme -->
+        <!-- Active 1-on-1 Direct Chat Tab (Shown when a 1-to-1 chat is active) -->
+        <button class="btn-top btn-direct-chat-tab" id="btn-top-direct-chat" onclick="switchToActiveDirectChat()" style="display:none;" title="Active 1-on-1 Direct Chat">
+          <span class="direct-pulse-dot"></span>
+          <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-user"></use></svg>
+          <span class="btn-label-text" id="direct-chat-tab-label">1-to-1 Chat</span>
+          <span class="direct-unread-badge" id="direct-chat-tab-badge" style="display:none;">0</span>
+        </button>
+
+        <!-- Overflow Menu Wrapper -->
         <div class="hamburger-menu-wrapper" id="hamburger-menu-wrapper">
-          <button class="btn-top btn-hamburger" id="btn-hamburger" onclick="toggleHamburgerMenu(event)" aria-label="Open menu" title="Menu">
+          <button class="btn-top btn-hamburger" id="btn-hamburger" onclick="toggleHamburgerMenu(event)" aria-label="Open menu" title="More Options">
             <svg class="ui-icon ui-icon-md" aria-hidden="true"><use href="#icon-menu"></use></svg>
           </button>
 
-          <!-- Dropdown Menu -->
           <div class="hamburger-dropdown" id="hamburger-dropdown" style="display:none;">
-            <!-- Streams & Departments -->
-            <div class="hamburger-section-label">Streams &amp; Departments</div>
-            <button class="hamburger-item" onclick="closeHamburgerMenu(); switchRoom('main');" title="Public Main Stream">
-              <span class="hamburger-item-icon" style="color:var(--text-main);">
-                <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-broadcast-beacon"></use></svg>
+            <!-- Active 1-to-1 Direct Chat Item (Mobile) -->
+            <button class="hamburger-item" id="hamburger-item-direct-chat" onclick="closeHamburgerMenu(); switchToActiveDirectChat();" style="display:none;" title="Active 1-on-1 Direct Chat">
+              <span class="hamburger-item-icon" style="color:#10b981; position:relative; display:inline-flex; align-items:center;">
+                <span class="direct-pulse-dot" style="margin-right:4px;"></span>
+                <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-user"></use></svg>
               </span>
-              <span class="hamburger-item-text">Public Board</span>
-            </button>
-            <button class="hamburger-item" onclick="closeHamburgerMenu(); switchRoom('cse');" title="Computer Science &amp; Engineering Stream">
-              <span class="hamburger-item-icon" style="color:#60a5fa;">
-                <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-cyber-core"></use></svg>
-              </span>
-              <span class="hamburger-item-text">CSE Stream</span>
-            </button>
-            <button class="hamburger-item" onclick="closeHamburgerMenu(); switchRoom('ece');" title="Electronics &amp; Communication Stream">
-              <span class="hamburger-item-icon" style="color:#f59e0b;">
-                <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-rf-wave"></use></svg>
-              </span>
-              <span class="hamburger-item-text">Electronics Stream</span>
-            </button>
-            <button class="hamburger-item" onclick="closeHamburgerMenu(); switchRoom('mech');" title="Mechanical Engineering Stream">
-              <span class="hamburger-item-icon" style="color:#94a3b8;">
-                <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-dual-gears"></use></svg>
-              </span>
-              <span class="hamburger-item-text">Mechanical Stream</span>
-            </button>
-            <button class="hamburger-item" onclick="closeHamburgerMenu(); switchRoom('civil');" title="Civil Engineering Stream">
-              <span class="hamburger-item-icon" style="color:#f97316;">
-                <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-structural-arch"></use></svg>
-              </span>
-              <span class="hamburger-item-text">Civil Stream</span>
-            </button>
-            <button class="hamburger-item" onclick="closeHamburgerMenu(); switchRoom('faculty');" title="Faculty &amp; Staff Stream">
-              <span class="hamburger-item-icon" style="color:#a855f7;">
-                <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-academic-crest"></use></svg>
-              </span>
-              <span class="hamburger-item-text">Faculty</span>
-            </button>
-            <button class="hamburger-item" onclick="closeHamburgerMenu(); switchRoom('hostel');" title="Hostel &amp; Campus Life Stream">
-              <span class="hamburger-item-icon" style="color:#10b981;">
-                <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-night-lantern"></use></svg>
-              </span>
-              <span class="hamburger-item-text">Hostel</span>
+              <span class="hamburger-item-text" id="hamburger-direct-chat-label">1-to-1 Chat</span>
+              <span class="direct-unread-badge" id="hamburger-direct-chat-badge" style="display:none; margin-left:auto;">0</span>
             </button>
 
-            <div class="hamburger-divider"></div>
-
-            <!-- Features & Connect -->
-            <div class="hamburger-section-label">Features &amp; Groups</div>
-            <!-- 1. Find Someone -->
-            <button class="hamburger-item" onclick="closeHamburgerMenu(); findSomeoneToChat();" title="Match and chat with a random online user">
-              <span class="hamburger-item-icon" style="color:#c4b5fd;">
-                <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-serendipity"></use></svg>
-              </span>
-              <span class="hamburger-item-text">Find Someone</span>
-            </button>
-
-            <!-- 2. My Groups Modal Trigger -->
-            <button class="hamburger-item" id="menu-item-my-groups" onclick="closeHamburgerMenu(); openUserGroupsModal();" title="View your joined private groups">
-              <span class="hamburger-item-icon" style="color:#38bdf8;">
-                <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-constellation"></use></svg>
-              </span>
-              <span class="hamburger-item-text">My Groups (<span id="menu-groups-count">0</span>)</span>
-            </button>
-
-            <!-- 3. Share Link -->
-            <button class="hamburger-item" onclick="closeHamburgerMenu(); openShareModal();" title="Share website link with friends outside Wi-Fi or nearby">
-              <span class="hamburger-item-icon" style="color:#34d399;">
-                <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-orbital-relay"></use></svg>
-              </span>
-              <span class="hamburger-item-text">Share Link</span>
-            </button>
-
-            <!-- 4. Anonymous Feedback Form -->
-            <button class="hamburger-item" onclick="closeHamburgerMenu(); openFeedbackModal();" title="Send anonymous suggestions &amp; feedback to admin">
-              <span class="hamburger-item-icon" style="color:#ec4899;">
-                <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-secret-envelope"></use></svg>
-              </span>
-              <span class="hamburger-item-text">Feedback Form</span>
-            </button>
-
-            <div class="hamburger-divider"></div>
-
-            <!-- Color Theme Selector -->
-            <div class="hamburger-theme-row">
-              <div style="display:flex; align-items:center; gap:8px;">
-                <span class="hamburger-item-icon" style="color:var(--text-date);">
-                  <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-palette"></use></svg>
+            <!-- Tree 1: Department (Mobile Only - on desktop left sidebar handles this) -->
+            <div class="menu-tree-node mobile-only" id="node-tree-dept">
+              <button type="button" class="menu-tree-header collapsed" onclick="toggleMenuSection('tree-dept', event)" id="header-tree-dept" aria-expanded="false">
+                <span class="menu-tree-title">
+                  <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-academic-crest"></use></svg>
+                  <span>Campus Streams</span>
                 </span>
-                <span style="font-size:13px; font-weight:500;">Theme</span>
+                <span class="menu-tree-chevron" id="chevron-tree-dept" style="transform: rotate(-90deg);">▾</span>
+              </button>
+              <div class="menu-tree-content collapsed" id="tree-dept" style="display:none;">
+                <button class="hamburger-item" onclick="closeHamburgerMenu(); switchRoom('main');" title="Public Main Stream">
+                  <span class="hamburger-item-icon" style="color:var(--text-main);">
+                    <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-broadcast-beacon"></use></svg>
+                  </span>
+                  <span class="hamburger-item-text">Public Board</span>
+                </button>
+                <button class="hamburger-item" onclick="closeHamburgerMenu(); switchRoom('cse');" title="Computer Science &amp; Engineering Stream">
+                  <span class="hamburger-item-icon">
+                    <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-cyber-core"></use></svg>
+                  </span>
+                  <span class="hamburger-item-text">CSE Stream</span>
+                </button>
+                <button class="hamburger-item" onclick="closeHamburgerMenu(); switchRoom('ece');" title="Electronics &amp; Communication Stream">
+                  <span class="hamburger-item-icon">
+                    <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-rf-wave"></use></svg>
+                  </span>
+                  <span class="hamburger-item-text">Electronics Stream</span>
+                </button>
+                <button class="hamburger-item" onclick="closeHamburgerMenu(); switchRoom('mech');" title="Mechanical Engineering Stream">
+                  <span class="hamburger-item-icon">
+                    <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-dual-gears"></use></svg>
+                  </span>
+                  <span class="hamburger-item-text">Mechanical Stream</span>
+                </button>
+                <button class="hamburger-item" onclick="closeHamburgerMenu(); switchRoom('civil');" title="Civil Engineering Stream">
+                  <span class="hamburger-item-icon">
+                    <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-structural-arch"></use></svg>
+                  </span>
+                  <span class="hamburger-item-text">Civil Stream</span>
+                </button>
+                <button class="hamburger-item" onclick="closeHamburgerMenu(); switchRoom('faculty');" title="Faculty &amp; Academics Stream">
+                  <span class="hamburger-item-icon">
+                    <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-academic-crest"></use></svg>
+                  </span>
+                  <span class="hamburger-item-text">Faculty</span>
+                </button>
+                <button class="hamburger-item" onclick="closeHamburgerMenu(); switchRoom('hostel');" title="Hostel &amp; Campus Life Stream">
+                  <span class="hamburger-item-icon">
+                    <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-night-lantern"></use></svg>
+                  </span>
+                  <span class="hamburger-item-text">Hostel</span>
+                </button>
               </div>
-              <select id="theme-select" class="theme-selector" onchange="changeTheme(this.value)" aria-label="Select color theme">
-                <option value="mono-noir">B&amp;W Noir (Dark)</option>
-                <option value="mono-paper">B&amp;W Paper (Light)</option>
-                <option value="obsidian">Obsidian Minimal</option>
-                <option value="kyoto-tea">Kyoto Botanical</option>
-                <option value="tokyo-paper">Tokyo Atelier</option>
-                <option value="nordic-dusk">Nordic Dusk</option>
-                <option value="terracotta">Terracotta Warm</option>
-              </select>
             </div>
 
-            <!-- Host Admin Options (Only for Host or Allowed IP) -->
-            {% if is_host %}
+
+
+            <div class="hamburger-divider mobile-only"></div>
+
+            <!-- Groups Tab (Mobile view only - removed from desktop view) -->
+            <div class="menu-tree-node mobile-only" id="node-tree-groups">
+              <div class="menu-tree-content" style="padding: 2px 0;">
+                <button class="hamburger-item" id="hamburger-item-groups" onclick="closeHamburgerMenu(); openCampusGroupsDrawer();" title="Groups">
+                  <span class="hamburger-item-icon">
+                    <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-users"></use></svg>
+                  </span>
+                  <span class="hamburger-item-text" style="font-weight:600;">Groups</span>
+                  <span class="sidebar-count-pill" id="hamburger-groups-count" style="margin-left:auto; font-size:11px; padding:2px 7px; border-radius:9999px; background:var(--bg-hover); color:var(--text-muted); border:1px solid var(--border-post); display:inline-flex; align-items:center;">0</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="hamburger-divider mobile-only"></div>
+            <div class="menu-tree-node" id="node-tree-features">
+              <div class="menu-tree-content" id="tree-features">
+                <a href="https://fun.afterclass.bond" class="hamburger-item" id="hamburger-item-fun" onclick="closeHamburgerMenu();" title="Fun Games (Desktop Only)">
+                  <span class="hamburger-item-icon">
+                    <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-gamepad"></use></svg>
+                  </span>
+                  <span class="hamburger-item-text">Fun</span>
+                </a>
+
+                <button class="hamburger-item" id="btn-topbar-download-app" onclick="closeHamburgerMenu(); openDownloadAppModal();" title="Download Android App (APK)">
+                  <span class="hamburger-item-icon">
+                    <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-smartphone"></use></svg>
+                  </span>
+                  <span class="hamburger-item-text">Get Android App</span>
+                </button>
+
+                <button class="hamburger-item" onclick="closeHamburgerMenu(); openShareModal();" title="Share website link with friends">
+                  <span class="hamburger-item-icon">
+                    <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-orbital-relay"></use></svg>
+                  </span>
+                  <span class="hamburger-item-text">Share Link &amp; QR</span>
+                </button>
+
+                <!-- Temporarily disabled for current release: Returning in next update -->
+                <!--
+                <button class="hamburger-item" onclick="closeHamburgerMenu(); openWeb3Modal();" title="AfterClass Premium Features &amp; Perks">
+                  <span class="hamburger-item-icon">
+                    <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-crown"></use></svg>
+                  </span>
+                  <span class="hamburger-item-text">Premium</span>
+                </button>
+                -->
+
+
+                <button class="hamburger-item" onclick="closeHamburgerMenu(); openFeedbackModal();" title="Send anonymous suggestions &amp; feedback to admin">
+                  <span class="hamburger-item-icon">
+                    <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-secret-envelope"></use></svg>
+                  </span>
+                  <span class="hamburger-item-text">Feedback Form</span>
+                </button>
+              </div>
+            </div>
+
             <div class="hamburger-divider"></div>
-            <div class="hamburger-section-label">Admin Controls</div>
-            <button class="hamburger-item" id="btn-host-ai-menu" style="color:#c084fc;" onclick="closeHamburgerMenu(); openHostAiModal();" title="Talk to Qwen AI Assistant">
-              <span class="hamburger-item-icon" style="color:#c084fc; background:rgba(168,85,247,0.15);">
-                <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-cpu"></use></svg>
-              </span>
-              <span class="hamburger-item-text">AI Mode (Qwen)</span>
-            </button>
-            <button class="hamburger-item" id="btn-host-modal" style="color:var(--host-banner-text);" onclick="closeHamburgerMenu(); openHostModal('devices');" title="Host Moderation Console">
-              <span class="hamburger-item-icon" style="color:var(--host-banner-text); background:rgba(243,194,82,0.12);">
-                <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-crown"></use></svg>
-              </span>
-              <span class="hamburger-item-text">Host Console</span>
-            </button>
-            <button class="hamburger-item" style="color:#ec4899;" onclick="closeHamburgerMenu(); openHostModal('feedbacks');" title="View User Feedbacks">
-              <span class="hamburger-item-icon" style="color:#ec4899; background:rgba(236,72,153,0.12);">
-                <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-message-square"></use></svg>
-              </span>
-              <span class="hamburger-item-text">Feedbacks</span>
-            </button>
-            {% endif %}
+
+            <!-- Tree 3: Themes -->
+            <div class="menu-tree-node" id="node-tree-themes">
+              <button type="button" class="menu-tree-header collapsed" onclick="toggleMenuSection('tree-themes', event)" id="header-tree-themes" aria-expanded="false">
+                <span class="menu-tree-title">
+                  <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-palette"></use></svg>
+                  <span>Color &amp; Themes</span>
+                </span>
+                <span class="menu-tree-chevron" id="chevron-tree-themes" style="transform: rotate(-90deg);">▾</span>
+              </button>
+              <div class="menu-tree-content collapsed" id="tree-themes" style="display:none;">
+                <div class="theme-options-grid" style="padding: 2px 0;">
+                  <!-- Theme 1: Pure Paper Light -->
+                  <div class="theme-option-card" data-theme-val="mono-paper" onclick="applyThemeGlobally('mono-paper'); closeHamburgerMenu();" title="Apply Pure Paper Light Theme">
+                    <div class="theme-card-top-row">
+                      <span class="theme-swatch" style="background:#FFFFFF; border:1px solid #000000;"></span>
+                      <span class="theme-name">Pure Paper Light</span>
+                      <span class="theme-badge-glow">LIGHT</span>
+                    </div>
+                  </div>
+
+                  <!-- Theme 2: Nordic Forest -->
+                  <div class="theme-option-card" data-theme-val="nordic-forest" onclick="applyThemeGlobally('nordic-forest'); closeHamburgerMenu();" title="Apply Nordic Forest Theme">
+                    <div class="theme-card-top-row">
+                      <span class="theme-swatch" style="background:#080C0A; border:1px solid #4ADE80;"></span>
+                      <span class="theme-name">Nordic Forest</span>
+                      <span class="theme-badge-glow">NORDIC</span>
+                    </div>
+                  </div>
+
+                  <!-- Theme 3: Dracula Obsidian -->
+                  <div class="theme-option-card" data-theme-val="dracula-obsidian" onclick="applyThemeGlobally('dracula-obsidian'); closeHamburgerMenu();" title="Apply Dracula Obsidian Theme">
+                    <div class="theme-card-top-row">
+                      <span class="theme-swatch" style="background:#0B0914; border:1px solid #A78BFA;"></span>
+                      <span class="theme-name">Dracula Obsidian</span>
+                      <span class="theme-badge-glow">VIOLET</span>
+                    </div>
+                  </div>
+
+                  <!-- Theme 4: Architect Cement (Default) -->
+                  <div class="theme-option-card active" data-theme-val="architect-cement" onclick="applyThemeGlobally('architect-cement'); closeHamburgerMenu();" title="Apply Architect Cement Theme">
+                    <div class="theme-card-top-row">
+                      <span class="theme-swatch" style="background:#141416; border:1px solid #3A3A42;"></span>
+                      <span class="theme-name">Architect Cement</span>
+                      <span class="theme-badge-glow">DEFAULT</span>
+                    </div>
+                  </div>
+
+                  <!-- Theme 5: Vintage Sepia -->
+                  <div class="theme-option-card" data-theme-val="vintage-sepia" onclick="applyThemeGlobally('vintage-sepia'); closeHamburgerMenu();" title="Apply Vintage Sepia Theme">
+                    <div class="theme-card-top-row">
+                      <span class="theme-swatch" style="background:#F4EFEA; border:1px solid #8C5A2B;"></span>
+                      <span class="theme-name">Vintage Sepia</span>
+                      <span class="theme-badge-glow">ANTIQUE</span>
+                    </div>
+                  </div>
+
+                  <!-- Theme 6: Warm Cream -->
+                  <div class="theme-option-card" data-theme-val="warm-cream" onclick="applyThemeGlobally('warm-cream'); closeHamburgerMenu();" title="Apply Warm Cream Theme">
+                    <div class="theme-card-top-row">
+                      <span class="theme-swatch" style="background:#FAF7F2; border:1px solid #D3C9B8;"></span>
+                      <span class="theme-name">Warm Cream</span>
+                      <span class="theme-badge-glow">WARM</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <select id="theme-select" style="display:none;" onchange="applyThemeGlobally(this.value, true)">
+              <option value="architect-cement" selected>Architect Cement (Default)</option>
+              <option value="mono-paper">Pure Paper Light</option>
+              <option value="nordic-forest">Nordic Forest</option>
+              <option value="dracula-obsidian">Dracula Obsidian</option>
+              <option value="vintage-sepia">Vintage Sepia</option>
+              <option value="warm-cream">Warm Cream</option>
+            </select>
           </div>
         </div>
       </div>
     </nav>
   </div>
 
-  <!-- Board Header (Minimal space & clean title) -->
-  <header class="board-header">
-    <h1 class="board-title" id="board-room-title">Pesitm Anonymous Board</h1>
-    <p class="board-subtitle" id="board-room-subtitle">100% Anonymous // No registration // Speak freely</p>
-  </header>
+  
 
-  <!-- Main Feed Container (Chats flow chronologically, newest at bottom like WhatsApp) -->
-  <main class="main-wrapper">
-
-    <!-- Active Private Room Banner -->
-    <div id="private-room-banner" class="private-room-banner" style="display:none;">
-      <div class="private-room-meta">
-        <span class="private-room-lock-badge">
-          <svg class="ui-icon ui-icon-md" aria-hidden="true"><use href="#icon-lock"></use></svg>
-        </span>
-        <div>
-          <div class="private-room-title" id="private-room-title">Private Chat</div>
-          <div class="private-room-members" id="private-room-members">Members</div>
+  <div class="app-layout-grid">
+    <!-- 1. PRIMARY LEFT NAVIGATION PANEL -->
+    <aside class="app-left-sidebar" id="app-left-sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-section-header">
+          <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-broadcast-beacon"></use></svg>
+          <span>Campus Streams</span>
+        </div>
+        <div class="sidebar-nav-list">
+          <button type="button" class="sidebar-nav-item active" data-room="main" onclick="switchRoom('main');">
+            <span class="sidebar-item-icon"><svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-broadcast-beacon"></use></svg></span>
+            <span class="sidebar-item-label">Public Board</span>
+          </button>
+          <button type="button" class="sidebar-nav-item" data-room="cse" onclick="switchRoom('cse');">
+            <span class="sidebar-item-icon"><svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-cyber-core"></use></svg></span>
+            <span class="sidebar-item-label">CSE Stream</span>
+          </button>
+          <button type="button" class="sidebar-nav-item" data-room="ece" onclick="switchRoom('ece');">
+            <span class="sidebar-item-icon"><svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-rf-wave"></use></svg></span>
+            <span class="sidebar-item-label">Electronics Stream</span>
+          </button>
+          <button type="button" class="sidebar-nav-item" data-room="mech" onclick="switchRoom('mech');">
+            <span class="sidebar-item-icon"><svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-dual-gears"></use></svg></span>
+            <span class="sidebar-item-label">Mechanical Stream</span>
+          </button>
+          <button type="button" class="sidebar-nav-item" data-room="civil" onclick="switchRoom('civil');">
+            <span class="sidebar-item-icon"><svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-structural-arch"></use></svg></span>
+            <span class="sidebar-item-label">Civil Stream</span>
+          </button>
+          <button type="button" class="sidebar-nav-item" data-room="faculty" onclick="switchRoom('faculty');">
+            <span class="sidebar-item-icon"><svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-academic-crest"></use></svg></span>
+            <span class="sidebar-item-label">Faculty</span>
+          </button>
+          <button type="button" class="sidebar-nav-item" data-room="hostel" onclick="switchRoom('hostel');">
+            <span class="sidebar-item-icon"><svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-night-lantern"></use></svg></span>
+            <span class="sidebar-item-label">Hostel</span>
+          </button>
         </div>
       </div>
-      <div class="private-room-actions">
-        <button class="btn-room-action btn-add-user" onclick="openAddUserModal()" title="Invite another user to this group/private chat">
-          <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-user-plus"></use></svg>
-          <span>Add User</span>
-        </button>
-        <button class="btn-room-action btn-leave-room" onclick="leaveCurrentRoom()" title="Leave this group chat">
-          <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-log-out"></use></svg>
-          <span>Leave Group</span>
-        </button>
-        <button id="btn-admin-delete-room" class="btn-room-action btn-delete-room" style="display:none;" onclick="adminDeleteCurrentRoom()" title="Host Admin: Permanently delete this group">
-          <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-trash"></use></svg>
-          <span>Delete Group</span>
-        </button>
-        <button class="btn-room-action btn-exit-room" onclick="switchRoom('main')" title="Back to Public Board">
-          <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-arrow-left"></use></svg>
-          <span>Public Board</span>
-        </button>
+
+      <div class="sidebar-section" id="sidebar-direct-chat-section" style="display:none;">
+        <div class="sidebar-section-header">
+          <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-user"></use></svg>
+          <span>Direct Chat</span>
+        </div>
+        <div class="sidebar-nav-list">
+          <button type="button" class="sidebar-nav-item" id="leftbar-btn-direct-chat" onclick="switchToActiveDirectChat();" title="Active 1-on-1 Direct Chat">
+            <span class="sidebar-item-icon" style="position:relative; display:inline-flex; align-items:center;">
+              <span class="direct-pulse-dot" style="margin-right:6px;"></span>
+              <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-user"></use></svg>
+            </span>
+            <span class="sidebar-item-label" id="leftbar-direct-chat-label">1-to-1 Chat</span>
+            <span class="direct-unread-badge" id="leftbar-direct-chat-badge" style="display:none; margin-left:auto;">0</span>
+          </button>
+        </div>
       </div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-section-header">
+          <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-users"></use></svg>
+          <span>Groups</span>
+        </div>
+        <div class="sidebar-nav-list">
+          <button type="button" class="sidebar-nav-item" id="leftbar-btn-groups" onclick="toggleSecondaryGroupsNav();" title="Toggle Groups Panel">
+            <span class="sidebar-item-icon"><svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-users"></use></svg></span>
+            <span class="sidebar-item-label">Groups (<span id="leftbar-groups-count">0</span>)</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 1B. SECONDARY GROUPS NAVIGATION PANEL -->
+    <aside class="app-secondary-sidebar" id="app-groups-secondary-panel">
+      <div class="secondary-sidebar-header">
+        <div class="secondary-sidebar-title-row">
+          <span class="secondary-sidebar-title">
+            <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-users"></use></svg>
+            <span>Groups</span>
+          </span>
+          <button type="button" class="secondary-sidebar-close" onclick="closeSecondaryGroupsNav()" title="Close groups panel" aria-label="Close groups panel">
+            <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-x"></use></svg>
+          </button>
+        </div>
+        <button type="button" class="btn-secondary-create-group" onclick="promptCreateNormalGroup()" title="Create a new group">
+          <span class="btn-create-plus">+</span>
+          <span>Create New Group</span>
+        </button>
+
+        <!-- Secondary Groups Segmented Tabs -->
+        <div style="display:flex; gap:4px; margin-top:8px; padding:2px; background:var(--bg-form); border-radius:var(--radius-xs); border:1px solid var(--border-post);">
+          <button type="button" id="sec-tab-active" class="btn-top" onclick="switchSecondaryGroupsTab('active')" style="flex:1; font-size:11px; font-weight:700; background:var(--btn-submit); color:var(--btn-submit-text); padding:4px 6px; border-radius:var(--radius-xs); border:none; text-align:center;">
+            Active (<span id="secondary-groups-count">0</span>)
+          </button>
+          <button type="button" id="sec-tab-my" class="btn-top" onclick="switchSecondaryGroupsTab('my')" style="flex:1; font-size:11px; font-weight:600; background:transparent; color:var(--text-muted); padding:4px 6px; border-radius:var(--radius-xs); border:none; text-align:center;">
+            My Groups (<span id="secondary-my-groups-count">0</span>)
+          </button>
+        </div>
+      </div>
+
+      <div class="secondary-sidebar-content">
+        <div class="secondary-section-label" id="secondary-section-label">
+          <span>Active Groups</span>
+          <span class="secondary-badge-count" id="secondary-active-badge">0</span>
+        </div>
+        <div class="secondary-groups-nav-list" id="secondary-groups-nav-list">
+          <!-- Dynamically populated by renderSecondaryGroupsList() -->
+        </div>
+      </div>
+    </aside>
+
+    <!-- 2. CENTER CONVERSATION COLUMN -->
+    <div class="app-main-content">
+      <header class="board-header">
+        <h1 class="board-title" id="board-room-title">Sep Anonymous Board</h1>
+        <p class="board-subtitle" id="board-room-subtitle">100% Anonymous // No registration // Speak freely</p>
+      </header>
+
+      <main class="main-wrapper">
+        <div id="private-room-banner" class="private-room-banner" style="display:none;">
+          <div class="private-room-meta">
+            <span class="private-room-lock-badge" id="private-room-icon-wrap">
+              <svg class="ui-icon ui-icon-md" aria-hidden="true"><use href="#icon-lock"></use></svg>
+            </span>
+            <div>
+              <div class="private-room-title" id="private-room-title">Private Chat</div>
+              <div class="private-room-members" id="private-room-members">0 participants</div>
+            </div>
+          </div>
+          <div class="private-room-actions">
+            <button class="btn-room-action btn-back-public" id="btn-back-to-public" onclick="switchRoom('main')" style="display:none;" title="Back to Public Board">
+              <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-arrow-left"></use></svg>
+              <span>Public Board</span>
+            </button>
+            <span id="room-24h-badge" style="display:none; font-size:11px; padding:3px 9px; border-radius:12px; background:var(--bg-hover); color:var(--text-main); border:1px solid var(--border-post); font-weight:600; align-items:center; gap:4px;">
+              <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-clock"></use></svg>
+              <span id="room-24h-timer">⏳ 24h left</span>
+            </span>
+            <button class="btn-room-action btn-rename-room" id="btn-group-rename" onclick="promptRenameGroup()" style="display:none;" title="Rename Group">
+              <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-edit"></use></svg>
+              <span>Rename</span>
+            </button>
+            <button class="btn-room-action btn-add-user" id="btn-group-add-user" onclick="openAddUserModal()" style="display:none;" title="Add Users to Group">
+
+              <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-user-plus"></use></svg>
+              <span>Add User</span>
+            </button>
+            <button class="btn-room-action btn-delete-room" id="btn-creator-delete-room" onclick="creatorDeleteGroup()" style="display:none;" title="Delete this group">
+              <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-trash"></use></svg>
+              <span>Delete Group</span>
+            </button>
+            <button class="btn-room-action btn-leave-room" id="btn-room-leave-action" onclick="leaveCurrentRoom()" title="Leave this group chat">
+              <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-log-out"></use></svg>
+              <span>Leave Group</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="posts-stream-container">
+          <div id="posts-stream" class="posts-stream">
+          </div>
+        </div>
+      </main>
     </div>
 
-    <!-- Announcement Banner -->
-    <div class="announcement-wrapper">
-      <div id="announcement-banner" class="announcement-banner">
-        <svg class="ui-icon ui-icon-sm announcement-icon" aria-hidden="true"><use href="#icon-megaphone"></use></svg>
-        <strong id="announcement-text"></strong>
-        <button type="button" class="announcement-close-btn" onclick="this.parentElement.style.display='none'" aria-label="Dismiss announcement">
-          <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-x"></use></svg>
-        </button>
+    <!-- 3. RIGHT INFO & PROFILE PANEL -->
+    <aside class="app-right-sidebar" id="app-right-sidebar">
+      <div class="right-panel-card profile-card-sidebar" onclick="showMyProfileModal();" style="cursor:pointer;" title="Click to view &amp; change anonymous avatar">
+        <div class="sidebar-profile-header">
+          <img id="right-sidebar-avatar" class="sidebar-user-dp" src="{{ animal.avatar_url if animal else '/static/animals/snow_leopard.jpg' }}" alt="My Animal DP" decoding="async">
+          <div class="sidebar-user-details">
+            <div class="sidebar-user-name" id="right-sidebar-name">{{ (animal.handle ~ (' <span class="vip-badge" style="font-size:9px; vertical-align:middle;">👑</span>' if is_vip else '')) | safe if animal else 'Connecting...' }}</div>
+            <div class="sidebar-user-status">Anonymous Campus Peer</div>
+          </div>
+        </div>
+        <div class="sidebar-profile-action">
+          <span class="btn-capsule-sm">View Profile ↗</span>
+        </div>
       </div>
-    </div>
 
-    <!-- Posts Feed: Full Screen Responsive Stream -->
-    <div class="posts-stream-container">
-      <div id="posts-stream" class="posts-stream">
-        <!-- Populated dynamically by chat.js -->
+      <!-- 2. Online Users Section -->
+      <div class="sidebar-online-section">
+        <h2 class="sidebar-online-heading">Online</h2>
+        <div class="online-users-list" id="online-users-list">
+          <div class="online-user-row">
+            <div class="online-user-avatar-wrap">
+              <img src="/static/animals/snow_leopard.jpg" class="online-user-avatar-img" alt="Connecting">
+              <span class="online-user-status-dot" style="background: var(--text-muted);"></span>
+            </div>
+            <span class="online-user-name">Connecting...</span>
+          </div>
+        </div>
       </div>
-    </div>
+    </aside>
+  </div>
 
-  </main>
-
-  <!-- Sticky Bottom Typing Message Box (WhatsApp Style) -->
-  <footer class="bottom-compose-bar">
+    <footer class="bottom-compose-bar">
     <div class="bottom-compose-inner">
-      <!-- Reply Preview Bar (WhatsApp Style) -->
-      <div id="reply-preview-bar" class="reply-preview-bar" style="display:none;">
+            <div id="reply-preview-bar" class="reply-preview-bar" style="display:none;">
         <div class="reply-preview-line"></div>
         <div class="reply-preview-body">
           <div class="reply-preview-header">
@@ -585,8 +949,7 @@
         </button>
       </div>
 
-      <!-- Image Attachment Preview Chip -->
-      <div id="preview-chip" class="attached-preview-bottom">
+            <div id="preview-chip" class="attached-preview-bottom">
         <img id="preview-thumb-img" src="" alt="Thumbnail">
         <span id="preview-filename">image.jpg</span>
         <button type="button" class="btn-remove-attachment" onclick="removePendingImage()" title="Remove image" aria-label="Remove image">
@@ -594,11 +957,14 @@
         </button>
       </div>
 
-      <!-- Stickers & GIFs Tray Popup (WhatsApp / Telegram style) -->
-      <div id="stickers-tray" class="stickers-tray" style="display: none;">
+            <div id="stickers-tray" class="stickers-tray" style="display: none;">
         <div class="stickers-tray-header">
           <div class="stickers-tray-tabs">
-            <button type="button" id="tab-btn-stickers" class="sticker-tab-btn active" onclick="switchStickerTab('stickers')">
+            <button type="button" id="tab-btn-emojis" class="sticker-tab-btn active" onclick="switchStickerTab('emojis')">
+              <span class="tab-emoji-icon">😀</span>
+              <span>Emoji</span>
+            </button>
+            <button type="button" id="tab-btn-stickers" class="sticker-tab-btn" onclick="switchStickerTab('stickers')">
               <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-smile"></use></svg>
               <span>Stickers</span>
             </button>
@@ -615,8 +981,22 @@
           </div>
         </div>
 
-        <!-- Stickers View -->
-        <div id="stickers-view" class="stickers-view-panel">
+                <div id="emojis-view" class="stickers-view-panel">
+          <div class="sticker-cat-chips" id="emoji-cat-chips">
+            <button type="button" class="sticker-cat-chip active" onclick="filterEmojiCategory('all', this)">All</button>
+            <button type="button" class="sticker-cat-chip" onclick="filterEmojiCategory('popular', this)">🔥 Top</button>
+            <button type="button" class="sticker-cat-chip" onclick="filterEmojiCategory('smileys', this)">😀 Faces</button>
+            <button type="button" class="sticker-cat-chip" onclick="filterEmojiCategory('gestures', this)">👋 Hands</button>
+            <button type="button" class="sticker-cat-chip" onclick="filterEmojiCategory('hearts', this)">❤️ Love</button>
+            <button type="button" class="sticker-cat-chip" onclick="filterEmojiCategory('animals', this)">🐶 Nature</button>
+            <button type="button" class="sticker-cat-chip" onclick="filterEmojiCategory('food', this)">🍔 Food</button>
+            <button type="button" class="sticker-cat-chip" onclick="filterEmojiCategory('hype', this)">⚡ Hype</button>
+          </div>
+          <div id="emojis-grid" class="emojis-grid">
+                      </div>
+        </div>
+
+                <div id="stickers-view" class="stickers-view-panel" style="display: none;">
           <div class="sticker-cat-chips">
             <button type="button" class="sticker-cat-chip active" onclick="filterStickerCategory('all', this)">All</button>
             <button type="button" class="sticker-cat-chip" onclick="filterStickerCategory('Reactions', this)">Reactions</button>
@@ -624,26 +1004,40 @@
             <button type="button" class="sticker-cat-chip" onclick="filterStickerCategory('Mascots', this)">Mascots</button>
           </div>
           <div id="stickers-grid" class="stickers-grid">
-            <!-- Rendered by chat.js -->
-          </div>
+                      </div>
         </div>
 
-        <!-- GIFs View -->
-        <div id="gifs-view" class="stickers-view-panel" style="display: none;">
+                <div id="gifs-view" class="stickers-view-panel" style="display: none;">
           <div class="gif-custom-bar">
             <input type="url" id="custom-gif-input" class="gif-custom-input" placeholder="Paste GIF URL (Tenor, Giphy, Web)..." onkeydown="if(event.key==='Enter'){event.preventDefault();sendCustomGifUrl();}">
             <button type="button" class="btn-gif-send" onclick="sendCustomGifUrl()">Send</button>
           </div>
           <div id="gifs-grid" class="gifs-grid">
-            <!-- Rendered by chat.js -->
-          </div>
+                      </div>
         </div>
       </div>
 
+      <!-- Floating ScrollDown Button & New Message Popup -->
+      <div id="scroll-down-wrapper" class="scroll-down-wrapper" style="display:none;">
+        <div id="scroll-new-msg-popup" class="scroll-new-msg-popup" onclick="onScrollBottomClick()" style="display:none;" role="button" tabindex="0" title="Click to view new messages">
+          <span class="scroll-popup-pulse-dot"></span>
+          <span id="scroll-popup-text" class="scroll-popup-text">New message</span>
+          <svg class="ui-icon ui-icon-xs scroll-popup-icon" aria-hidden="true"><use href="#icon-arrow-down"></use></svg>
+        </div>
+
+        <button type="button" id="btn-scroll-bottom" class="btn-scroll-bottom" onclick="onScrollBottomClick()" aria-label="Scroll to bottom" title="Scroll down">
+          <svg class="ui-icon scroll-bottom-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#icon-arrow-down"></use>
+          </svg>
+          <span id="scroll-bottom-count" class="scroll-bottom-badge" style="display:none;">0</span>
+        </button>
+      </div>
+
       <div class="bottom-compose-row">
-        <label class="btn-bottom-attach" title="Attach Image / GIF" aria-label="Attach Image / GIF">
+
+        <label class="btn-bottom-attach" title="Attach Image / GIF / Sticker" aria-label="Attach Image / GIF / Sticker">
           <svg class="ui-icon ui-icon-md" aria-hidden="true"><use href="#icon-paperclip"></use></svg>
-          <input type="file" id="file-input" accept="image/jpeg,image/png,image/gif,image/webp" style="display:none;">
+          <input type="file" id="file-input" accept="image/*,image/jpeg,image/png,image/gif,image/webp,image/svg+xml" style="display:none;">
         </label>
 
         <button type="button" id="btn-stickers-toggle" class="btn-bottom-attach" onclick="toggleStickersTray()" title="Stickers & GIFs" aria-label="Stickers & GIFs">
@@ -652,7 +1046,7 @@
 
         <textarea id="chat-textarea" class="bottom-compose-textarea" placeholder="" rows="1"></textarea>
 
-        <button class="btn-bottom-send" onclick="sendMessage()" title="Send">
+        <button class="btn-bottom-send" onclick="sendMessage()" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" title="Send">
           <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-send"></use></svg>
           <span>Post</span>
         </button>
@@ -660,348 +1054,131 @@
     </div>
   </footer>
 
-  <!-- Host Console Modal (Only for Host Laptop) -->
-  {% if is_host %}
-  <div id="modal-host" class="modal-overlay" onclick="if(event.target === this) closeModals()">
-    <div class="modal-content" style="max-width: 800px;">
-      <div class="modal-header">
-        <span style="display:inline-flex; align-items:center; gap:8px;">
-          <svg class="ui-icon ui-icon-sm" aria-hidden="true" style="color:var(--host-banner-text);"><use href="#icon-crown"></use></svg>
-          Host Moderation Console
-        </span>
+  <!-- Modal: Create Group (Public vs Personal) -->
+  <div id="modal-create-group" class="modal-overlay" onclick="if(event.target === this) closeModals()">
+    <div class="modal-content" style="max-width: 480px;">
+      <div class="modal-header" style="padding-bottom: 12px;">
+        <div style="display:inline-flex; align-items:center; gap:8px;">
+          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-users"></use></svg>
+          <span style="font-weight:700; font-size:16px;">Create New Group</span>
+        </div>
         <button class="modal-close-btn" onclick="closeModals()" aria-label="Close modal">
           <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-x"></use></svg>
         </button>
       </div>
 
-      <!-- Broadcast Announcement Input -->
-      <div style="background:var(--bg-form); border:1px solid var(--border-post); padding:8px 12px; border-radius:4px; margin-bottom:12px; display:flex; align-items:center; gap:8px;">
-        <svg class="ui-icon ui-icon-sm" aria-hidden="true" style="color:var(--text-date);"><use href="#icon-megaphone"></use></svg>
-        <input type="text" id="announce-input" class="compose-textarea" style="height:32px; margin-bottom:0; flex:1;" placeholder="Broadcast an announcement to all connected devices...">
-        <button class="btn-top" style="height:32px; background:var(--btn-submit); color:var(--btn-submit-text, #fff);" onclick="hostBroadcastAnnouncement()">
-          <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-send"></use></svg>
-          Broadcast
-        </button>
-      </div>
-
-      <!-- Console Navigation Tabs: Devices vs Groups vs Flagged IPs vs AI vs Feedbacks -->
-      <div class="console-tabs">
-        <button id="tab-host-devices" class="console-tab-btn active" onclick="switchHostTab('devices')">
-          <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-user"></use></svg>
-          Devices (<span id="host-device-count">0</span>)
-        </button>
-        <button id="tab-host-groups" class="console-tab-btn" onclick="switchHostTab('groups')">
-          <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-constellation"></use></svg>
-          Groups (<span id="host-group-count">0</span>)
-        </button>
-        <button id="tab-host-flagged" class="console-tab-btn" onclick="switchHostTab('flagged')">
-          <svg class="ui-icon ui-icon-xs" aria-hidden="true" style="color:#f59e0b;"><use href="#icon-shield"></use></svg>
-          Flagged IPs (<span id="host-flagged-count">0</span>)
-        </button>
-        <button id="tab-host-ai" class="console-tab-btn" onclick="switchHostTab('ai')">
-          <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-cpu"></use></svg>
-          AI Co-Pilot (Qwen)
-        </button>
-        <button id="tab-host-feedbacks" class="console-tab-btn" onclick="switchHostTab('feedbacks')">
-          <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-message-square"></use></svg>
-          Feedbacks (<span id="host-feedback-count">0</span>)
-        </button>
-      </div>
-
-      <!-- Pane 1: Devices Table -->
-      <div id="host-pane-devices">
-        <p style="font-size: 12px; color: var(--text-date); margin-bottom: 10px;">
-          Only visible on this host laptop. Moderate any device in real-time:
-        </p>
-
-        <div style="overflow-x: auto;">
-          <table class="console-table">
-            <thead>
-              <tr>
-                <th>IP / Hostname</th>
-                <th>Real Name (Host Only)</th>
-                <th>Device & MAC</th>
-                <th>Posts</th>
-                <th>Status</th>
-                <th>Moderation Actions</th>
-              </tr>
-            </thead>
-            <tbody id="host-table-tbody">
-              <!-- Populated dynamically -->
-            </tbody>
-          </table>
-        </div>
-
-        <div style="margin-top: 16px; display: flex; justify-content: space-between; align-items: center;">
-          <button class="btn-top" onclick="openHostModal()">
-            <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-refresh"></use></svg>
-            Refresh Devices
-          </button>
-          <button class="btn-top" style="color: #ef4444;" onclick="hostClearAll()">
-            <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-trash"></use></svg>
-            Clear All Messages
-          </button>
-        </div>
-      </div>
-
-      <!-- Pane 2: Active Groups Table (Delete Any Created Group) -->
-      <div id="host-pane-groups" style="display:none;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:10px; flex-wrap:wrap;">
-          <p style="font-size: 12px; color: var(--text-date); margin: 0;">
-            As host admin, inspect, monitor, or permanently delete any created group / private room:
-          </p>
-          <input type="text" id="host-groups-search-input" class="compose-textarea" placeholder="Filter groups by name or ID..." style="height:30px; width:220px; font-size:12px; margin-bottom:0;" oninput="filterHostGroups(this.value)">
-        </div>
-
-        <div style="overflow-x: auto;">
-          <table class="console-table">
-            <thead>
-              <tr>
-                <th>Group Name</th>
-                <th>Room ID</th>
-                <th>Members</th>
-                <th>Posts</th>
-                <th>Admin Actions</th>
-              </tr>
-            </thead>
-            <tbody id="host-groups-tbody">
-              <!-- Populated dynamically -->
-            </tbody>
-          </table>
-        </div>
-
-        <div style="margin-top: 16px; display: flex; justify-content: space-between; align-items: center;">
-          <button class="btn-top" onclick="loadHostGroups()">
-            <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-refresh"></use></svg>
-            Refresh Groups
-          </button>
-        </div>
-      </div>
-
-      <!-- Pane 3: Qwen AI Admin Co-Pilot -->
-      <div id="host-pane-ai" style="display:none;">
-        <!-- Real-Time AI Auto-Moderator Controls Card -->
-        <div class="ai-automod-banner" style="background:var(--bg-form, rgba(255,255,255,0.04)); border:1px solid var(--border-post, rgba(255,255,255,0.1)); border-radius:6px; padding:10px 12px; margin-bottom:10px;">
-          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-            <div style="display:flex; align-items:center; gap:8px;">
-              <span style="font-size:12.5px; font-weight:700; display:flex; align-items:center; gap:6px;">
-                <svg class="ui-icon ui-icon-xs" style="color:#ef4444;" aria-hidden="true"><use href="#icon-shield"></use></svg>
-                <span>Real-Time AI Auto-Mod</span>
-              </span>
-              <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;" title="Toggle autonomous real-time live message moderation">
-                <input type="checkbox" id="ai-automod-toggle" checked onchange="toggleAiAutomod(this.checked)">
-                <span id="ai-automod-status-badge" style="font-size:10.5px; padding:2px 8px; background:#22c55e; color:#fff; border-radius:10px; font-weight:700;">ACTIVE</span>
-              </label>
+      <div style="display:flex; flex-direction:column; gap:16px;">
+        <div>
+          <label style="font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted); display:block; margin-bottom:8px;">
+            Choose Group Type
+          </label>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <!-- Public Option Card -->
+            <div id="create-group-type-public" class="create-group-type-card selected" onclick="selectGroupTypeOption('public')">
+              <div style="display:flex; align-items:center; justify-content:flex-end; margin-bottom:6px;">
+                <span class="badge badge-success" style="font-size:9px; padding:2px 6px;">DISCOVERABLE</span>
+              </div>
+              <div style="font-weight:700; font-size:13.5px; color:var(--text-main); margin-bottom:4px;">Public Group</div>
+              <div style="font-size:11px; color:var(--text-muted); line-height:1.4;">
+                Listed in active groups. Anyone on campus can see, find, and join.
+              </div>
             </div>
-            <div style="display:flex; align-items:center; gap:8px;">
-              <select id="ai-automod-mode-select" class="theme-selector" style="font-size:11px; padding:2px 6px; height:26px;" onchange="updateAiAutomodMode(this.value)" title="Action taken when violating content is detected in real time">
-                <option value="warn_and_flag">⚠️ Warn User &amp; Flag IP (No Ban)</option>
-                <option value="warn_only">Warn User Only (Keep Post)</option>
-                <option value="delete_only">Delete Post Only (No Ban)</option>
-                <option value="delete_and_ban">Delete Post &amp; Ban Author</option>
-              </select>
-              <button class="btn-top" style="font-size:11px; padding:3px 8px; background:rgba(245, 158, 11, 0.12); color:#f59e0b; border:1px solid rgba(245,158,11,0.3);" onclick="switchHostTab('flagged')" title="View flagged and warned IPs">
-                <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-shield"></use></svg>
-                <span>Flagged IPs (<span id="ai-mod-count">0</span>)</span>
-              </button>
+
+            <!-- Personal Option Card -->
+            <div id="create-group-type-personal" class="create-group-type-card" onclick="selectGroupTypeOption('personal')">
+              <div style="display:flex; align-items:center; justify-content:flex-end; margin-bottom:6px;">
+                <span class="badge badge-outline" style="font-size:9px; padding:2px 6px; color:#f59e0b; border-color:#f59e0b;">HIDDEN</span>
+              </div>
+              <div style="font-weight:700; font-size:13.5px; color:var(--text-main); margin-bottom:4px;">Personal Group</div>
+              <div style="font-size:11px; color:var(--text-muted); line-height:1.4;">
+                Hidden from groups list. Accessible only by you and invited members.
+              </div>
             </div>
+
           </div>
-          <div style="display:flex; align-items:center; justify-content:space-between; margin-top:8px; font-size:11px; color:var(--text-date); flex-wrap:wrap; gap:6px;">
-            <span style="color:#f59e0b; font-weight:500;">
-              ✨ Automatic Ban Disabled: Violations trigger in-chat warning &amp; log IP to Flagged IPs tab.
-            </span>
-            <span style="display:inline-flex; align-items:center; gap:4px;">
-              <span>Fast AI Model:</span>
-              <select id="ai-automod-model-select" class="theme-selector" style="font-size:10.5px; padding:1px 5px; height:22px;" onchange="updateAiAutomodModel(this.value)" title="Local model used for sub-second real-time evaluation">
-                <option value="qwen2.5:0.5b">qwen2.5:0.5b (0.3s)</option>
-                <option value="qwen2.5:1.5b">qwen2.5:1.5b</option>
-              </select>
-            </span>
-          </div>
+          <input type="hidden" id="selected-group-type-val" value="public">
         </div>
 
-        <div class="ai-console-header">
-          <div style="display:flex; align-items:center; gap:8px;">
-            <span class="ai-status-indicator" id="ai-status-indicator">
-              <span class="online-pulse-dot" id="ai-pulse-dot" style="background:#f59e0b;"></span>
-              <span id="ai-status-text" style="font-weight:600; font-size:12.5px;">Checking Ollama...</span>
-            </span>
-            <select id="ai-model-select" class="theme-selector" style="font-size:11px; padding:2px 8px; height:26px;" onchange="updateSelectedAiModel(this.value)">
-              <option value="qwen2.5:1.5b">qwen2.5:1.5b (Fast)</option>
-              <option value="qwen2.5:3b">qwen2.5:3b</option>
-              <option value="qwen2.5:0.5b">qwen2.5:0.5b</option>
-            </select>
-          </div>
-
-          <div style="display:flex; align-items:center; gap:8px;">
-            <label style="font-size:11.5px; color:var(--text-date); display:inline-flex; align-items:center; gap:5px; cursor:pointer;" title="Inject recent live chat messages into Qwen's context">
-              <input type="checkbox" id="ai-include-context-cb" checked>
-              <span>Live Chat Context</span>
-            </label>
-            <button class="btn-top" style="font-size:11px; padding:3px 7px;" onclick="checkAiBackendStatus()" title="Refresh Ollama connection">
-              <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-refresh"></use></svg>
-            </button>
+        <div>
+          <label for="create-group-name-input" style="font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted); display:block; margin-bottom:6px;">
+            Group Name
+          </label>
+          <input type="text" id="create-group-name-input" class="compose-textarea" placeholder="e.g. Study Group, Squad, Secret Chat (leave empty for random)" style="height:42px; margin-bottom:4px; font-size:13.5px;" maxlength="50" onkeydown="if(event.key === 'Enter'){ submitCreateGroupForm(); }">
+          <div style="font-size:11px; color:var(--text-date);">
+            ⏳ Group auto-deletes after 24 hours. You can manage members and delete it anytime.
           </div>
         </div>
 
-        <!-- Quick AI Action Chips -->
-        <div class="ai-quick-actions">
-          <button class="ai-quick-chip" onclick="scanAndAutoClean()" title="Audit recent messages and immediately delete violating posts and ban authors in real time">
-            <svg class="ui-icon ui-icon-xs" style="color:#ef4444;" aria-hidden="true"><use href="#icon-shield"></use></svg>
-            <span style="color:#ef4444; font-weight:700;">⚡ Scan &amp; Auto-Clean</span>
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+          <button type="button" class="btn-top" onclick="closeModals()" style="font-size:12px; padding:6px 14px;">
+            Cancel
           </button>
-          <button class="ai-quick-chip" onclick="sendAiQuickAction('summarize')">
-            <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-sparkles"></use></svg>
-            <span>Summarize Chat</span>
-          </button>
-          <button class="ai-quick-chip" onclick="sendAiQuickAction('audit')">
-            <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-shield"></use></svg>
-            <span>Audit Only</span>
-          </button>
-          <button class="ai-quick-chip" onclick="sendAiQuickAction('announcement')">
-            <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-megaphone"></use></svg>
-            <span>Draft Announcement</span>
-          </button>
-          <button class="ai-quick-chip" onclick="clearAiChat()" title="Clear conversation history">
-            <span>Clear History</span>
-          </button>
-        </div>
-
-        <!-- AI Chat Messages Feed -->
-        <div id="ai-chat-messages" class="ai-chat-box">
-          <div class="ai-msg-bubble ai-msg-bot">
-            <div class="ai-msg-meta">
-              <strong>Qwen AI Co-Pilot</strong>
-              <span class="ai-msg-time">Ready</span>
-            </div>
-            <div class="ai-msg-content">
-              Hello Admin! I am connected to your local <strong>Qwen</strong> model via Ollama.<br><br>
-              I have real-time visibility into the chat feed and can help you audit messages, identify toxic behavior, summarize activity, and draft broadcasts. Ask me anything below!
-            </div>
-          </div>
-        </div>
-
-        <!-- AI Chat Prompt Input Row -->
-        <form id="ai-chat-form" onsubmit="submitAiChat(event)" class="ai-chat-input-bar">
-          <input type="text" id="ai-chat-input" class="compose-textarea" placeholder="Ask Qwen about chat activity, users, or moderation advice..." style="margin-bottom:0; height:38px; flex:1;" autocomplete="off" required>
-          <button type="submit" id="btn-ai-send" class="btn-top" style="height:38px; padding:0 14px; background:var(--btn-submit); color:var(--btn-submit-text, #fff); border-radius:6px;">
-            <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-send"></use></svg>
-            <span>Send</span>
-          </button>
-        </form>
-      </div>
-
-      <!-- Pane 4: Feedbacks Table -->
-      <div id="host-pane-feedbacks" style="display:none;">
-        <p style="font-size: 12px; color: var(--text-date); margin-bottom: 10px;">
-          Anonymous suggestions, issue reports, and feedback submitted by campus users:
-        </p>
-
-        <div style="overflow-x: auto;">
-          <table class="console-table">
-            <thead>
-              <tr>
-                <th>Time</th>
-                <th>Category</th>
-                <th>Rating</th>
-                <th>Message</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody id="host-feedbacks-tbody">
-              <!-- Populated dynamically -->
-            </tbody>
-          </table>
-        </div>
-
-        <div style="margin-top: 16px; display: flex; justify-content: space-between; align-items: center;">
-          <button class="btn-top" onclick="loadHostFeedbacks()">
-            <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-refresh"></use></svg>
-            Refresh Feedbacks
+          <button type="button" id="btn-submit-create-group" class="btn-top" onclick="submitCreateGroupForm()" style="font-size:12.5px; font-weight:700; background:var(--btn-submit); color:var(--btn-submit-text); padding:6px 18px; border-radius:var(--radius-xs);">
+            Create Group
           </button>
         </div>
       </div>
-
-      <!-- Pane 5: Flagged & Warned IPs (Audit & Review) -->
-      <div id="host-pane-flagged" style="display:none;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:10px; flex-wrap:wrap;">
-          <p style="font-size: 12px; color: var(--text-date); margin: 0;">
-            <strong style="color:#f59e0b;">⚠️ Flagged IPs &amp; Warnings:</strong> Users violating guidelines receive instant in-chat warnings. Offending IPs are logged below without being automatically banned.
-          </p>
-          <div style="display:flex; gap:6px;">
-            <button class="btn-top" style="font-size:11px; padding:3px 8px;" onclick="loadHostAiLogs()">
-              <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-refresh"></use></svg>
-              Refresh
-            </button>
-            <button class="btn-top" style="font-size:11px; padding:3px 8px; background:rgba(239,68,68,0.15); color:#ef4444;" onclick="clearHostFlaggedLogs()">
-              <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-trash"></use></svg>
-              Clear All
-            </button>
-          </div>
-        </div>
-
-        <div style="overflow-x: auto;">
-          <table class="console-table">
-            <thead>
-              <tr>
-                <th>Time</th>
-                <th>Flagged IP</th>
-                <th>Author</th>
-                <th>Post #</th>
-                <th>Violation / Trigger</th>
-                <th>Message Snippet</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody id="host-ailogs-tbody">
-              <!-- Populated dynamically -->
-            </tbody>
-          </table>
-        </div>
-      </div>
-
     </div>
   </div>
-  {% endif %}
 
-  <!-- My Groups Modal (Efficiently view, search and switch multiple groups without clutter) -->
+  <!-- User Groups Modal -->
   <div id="modal-user-groups" class="modal-overlay" onclick="if(event.target === this) closeModals()">
-    <div class="modal-content" style="max-width: 500px;">
-      <div class="modal-header">
-        <span style="display:inline-flex; align-items:center; gap:8px;">
-          <svg class="ui-icon ui-icon-sm" aria-hidden="true" style="color:var(--btn-submit);"><use href="#icon-users"></use></svg>
-          My Private Groups
-        </span>
-        <button class="modal-close-btn" onclick="closeModals()" aria-label="Close modal">
-          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-x"></use></svg>
-        </button>
+    <div class="modal-content" style="max-width: 520px;">
+      <div class="modal-header" style="padding-bottom: 12px;">
+        <div style="display:inline-flex; align-items:center; gap:8px;">
+          <svg class="ui-icon ui-icon-sm" aria-hidden="true" ><use href="#icon-users"></use></svg>
+          <span style="font-weight:700; font-size:16px;">Groups</span>
+        </div>
+        <div style="display:inline-flex; align-items:center; gap:8px;">
+          <button class="btn-top" onclick="promptCreateNormalGroup();" style="font-size:12px; font-weight:700; background:var(--btn-submit); color:var(--btn-submit-text); padding:4px 12px; border-radius:var(--radius-sm); border:none;" title="Create a 24-hour group">
+            <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-plus"></use></svg>
+            <span>+ Create Group</span>
+          </button>
+          <!--
+          <button id="btn-create-premium-group" class="btn-top" onclick="promptCreatePremiumGroup();" style="display:none; font-size:12px; font-weight:700; background:var(--btn-submit); color:var(--btn-submit-text); border:none; border-radius:var(--radius-sm); padding:4px 12px;" title="Admin: Create hidden premium group">
+            <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-crown"></use></svg>
+            <span>+ Premium</span>
+          </button>
+          -->
+          <button class="modal-close-btn" onclick="closeModals()" aria-label="Close modal">
+            <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-x"></use></svg>
+          </button>
+        </div>
       </div>
 
-      <!-- Search input for multiple groups -->
+      <!-- Clean Tabs -->
+      <div style="display:flex; gap:6px; margin-bottom:12px; border-bottom:1px solid var(--border-post); padding-bottom:8px; flex-wrap:wrap;">
+        <button id="tab-groups-normal" class="btn-top" onclick="switchGroupsTab('normal')" style="font-size:12px; font-weight:700; padding:4px 12px; background:var(--btn-submit); color:var(--btn-submit-text); border-radius:var(--radius-xs);">
+          Groups (<span id="count-normal-groups">0</span>)
+        </button>
+        <button id="tab-groups-my" class="btn-top" onclick="switchGroupsTab('my')" style="font-size:12px; font-weight:600; padding:4px 12px; border-radius:var(--radius-xs);">
+          My Groups (<span id="count-my-groups">0</span>)
+        </button>
+        <!--
+        <button id="tab-groups-premium" class="btn-top" onclick="switchGroupsTab('premium')" style="font-size:12px; font-weight:600; padding:4px 12px; border-radius:var(--radius-xs); display:none; ">
+          Premium (<span id="count-premium-groups">0</span>)
+        </button>
+        -->
+      </div>
+
       <div style="margin-bottom: 12px;">
-        <input type="text" id="user-groups-search" class="compose-textarea" placeholder="Search your groups by name or member..." style="height:36px; margin-bottom:0;" oninput="filterUserGroups(this.value)">
+        <input type="text" id="user-groups-search" class="compose-textarea" placeholder="🔍 Search groups by name or member..." style="height:38px; margin-bottom:0; font-size:13px;" oninput="filterUserGroups(this.value)">
       </div>
 
-      <div id="user-groups-list" class="user-groups-list" style="max-height: 380px; overflow-y: auto; display:flex; flex-direction:column; gap:8px;">
-        <!-- Populated dynamically -->
+      <div id="user-groups-list" class="user-groups-list" style="max-height: 400px; overflow-y: auto; display:flex; flex-direction:column; gap:8px;">
       </div>
 
-      <div style="margin-top: 14px; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-post); padding-top: 10px;">
-        <button class="btn-top" onclick="closeModals(); findSomeoneToChat();" style="font-size:12px;">
-          <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-serendipity"></use></svg>
-          Find Someone
-        </button>
+      <div style="margin-top: 12px; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-post); padding-top: 10px; gap: 6px; flex-wrap: wrap;">
+        <span style="font-size:11.5px; color:var(--text-date);">⏳ 24h lifespan • Anyone can join or add members</span>
         <button class="btn-top" onclick="closeModals(); switchRoom('main');" style="font-size:12px;">
           <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-broadcast-beacon"></use></svg>
-          Back to Public Board
+          <span>Public Board</span>
         </button>
       </div>
     </div>
   </div>
 
-  <!-- WhatsApp-Style User Profile & DP Zoom Modal -->
-  <div id="modal-profile" class="modal-overlay" onclick="if(event.target === this) closeModals()">
+    <div id="modal-profile" class="modal-overlay" onclick="if(event.target === this) closeModals()">
     <div class="profile-modal-card">
       <button class="modal-close-btn" style="position:absolute; top:12px; right:14px;" onclick="closeModals()" aria-label="Close modal">
         <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-x"></use></svg>
@@ -1025,36 +1202,44 @@
       </div>
 
       <div id="profile-modal-actions" class="profile-modal-actions">
-        <!-- Populated dynamically: [Start Private Chat] etc. -->
-      </div>
+              </div>
     </div>
   </div>
 
-  <!-- WhatsApp-Style Incoming Private/Group Chat Invite Modal -->
-  <div id="modal-invite" class="modal-overlay">
+    <div id="modal-invite" class="modal-overlay" onclick="if(event.target === this) respondPrivateChat(false)">
     <div class="invite-modal-card">
+      <button class="invite-close-btn" onclick="respondPrivateChat(false)" aria-label="Close invite">
+        <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-x"></use></svg>
+      </button>
+
       <div class="invite-header">
         <span id="invite-icon" class="invite-header-icon">
           <svg class="ui-icon ui-icon-md" aria-hidden="true"><use href="#icon-message-square"></use></svg>
         </span>
         <strong id="invite-header-title">Private Chat Request</strong>
       </div>
+
       <div class="invite-body">
-        <img id="invite-avatar" src="" alt="Avatar" class="invite-avatar">
+        <div class="invite-avatar-box">
+          <img id="invite-avatar" src="" alt="Avatar" class="invite-avatar" onerror="this.onerror=null;this.src='/static/animals/snow_leopard.jpg'">
+        </div>
         <div class="invite-info">
-          <h4 id="invite-name">Animal Name</h4>
-          <p id="invite-text">wants to start a 1-on-1 private chat with you.</p>
+          <h4 id="invite-name" class="invite-user-name">Animal Name</h4>
+          <p id="invite-text" class="invite-subtext">wants to start a 1-on-1 private chat with you.</p>
         </div>
       </div>
+
       <div class="invite-actions">
         <button class="btn-invite-decline" onclick="respondPrivateChat(false)">Decline</button>
-        <button class="btn-invite-accept" id="btn-invite-accept" onclick="respondPrivateChat(true)">Accept & Chat</button>
+        <button class="btn-invite-accept" id="btn-invite-accept" onclick="respondPrivateChat(true)">
+          <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-message-square"></use></svg>
+          <span>Accept & Chat</span>
+        </button>
       </div>
     </div>
   </div>
 
-  <!-- Add User to Room Modal (Available in private/group chats) -->
-  <div id="modal-add-user" class="modal-overlay" onclick="if(event.target === this) closeModals()">
+    <div id="modal-add-user" class="modal-overlay" onclick="if(event.target === this) closeModals()">
     <div class="modal-content" style="max-width: 480px;">
       <div class="modal-header">
         <span style="display:inline-flex; align-items:center; gap:8px;">
@@ -1068,14 +1253,13 @@
       <p style="font-size: 12.5px; color: var(--text-date); margin-bottom: 12px;">
         Select an active online peer to send an invite request (they will join once they accept):
       </p>
-      <div id="online-users-list" class="online-users-list">
+      <div id="add-user-online-list" class="online-users-list">
         <div style="text-align:center; padding: 20px; color: var(--text-date);">Loading active users...</div>
       </div>
     </div>
   </div>
 
-  <!-- Admin Broadcast Pop-up Notification Modal (Appears to All Users) -->
-  <div id="modal-broadcast-popup" class="modal-overlay" onclick="if(event.target === this) closeBroadcastModal()">
+    <div id="modal-broadcast-popup" class="modal-overlay" onclick="if(event.target === this) closeBroadcastModal()">
     <div class="broadcast-modal-card">
       <button class="modal-close-btn" style="position:absolute; top:14px; right:14px;" onclick="closeBroadcastModal()" aria-label="Close notification">
         <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-x"></use></svg>
@@ -1109,8 +1293,7 @@
     </div>
   </div>
 
-  <!-- Share & Invite Modal (Worldwide & Local Wi-Fi) -->
-  <div id="modal-share" class="modal-overlay" onclick="if(event.target === this) closeModals()">
+    <div id="modal-share" class="modal-overlay" onclick="if(event.target === this) closeModals()">
     <div class="modal-content" style="max-width: 520px;">
       <div class="modal-header">
         <span style="display:inline-flex; align-items:center; gap:8px;">
@@ -1123,20 +1306,9 @@
       </div>
 
       <div style="padding: 6px 0 16px;">
-        <!-- Worldwide Public Link Box -->
-        <div class="share-card-section" style="background:var(--bg-form); border:1px solid var(--border-post); border-radius:6px; padding:14px; margin-bottom:14px;">
-          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
-            <strong style="display:inline-flex; align-items:center; gap:6px; font-size:13.5px; color:#38bdf8;">
-              <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-globe"></use></svg>
-              Worldwide Public Link (Outside Wi-Fi)
-            </strong>
-            <span class="share-badge-live" id="share-badge-status" style="background:rgba(52,211,153,0.15); color:#34d399; font-size:11px; padding:2px 8px; border-radius:12px; font-weight:600;">Active 24/7</span>
-          </div>
-          <p style="font-size:12px; color:var(--text-date); margin:0 0 10px; line-height:1.4;">
-            Anyone with this link can open the chat from anywhere in the world on 4G/5G mobile data, remote Wi-Fi, or hotspot!
-          </p>
+                <div class="share-card-section" style="background:var(--bg-form); border:1px solid var(--border-post); border-radius:6px; padding:14px; margin-bottom:14px;">
           <div style="display:flex; gap:8px; align-items:center;">
-            <input type="text" id="share-public-url-input" class="compose-textarea" readonly style="margin-bottom:0; height:36px; font-family:monospace; font-size:12px; flex:1; background:var(--input-bg); border-color:var(--input-border);" value="{{ public_url or '' }}">
+            <input type="text" id="share-public-url-input" class="compose-textarea" readonly style="margin-bottom:0; height:36px; font-family:monospace; font-size:12px; flex:1; background:var(--input-bg); border-color:var(--input-border);" value="https://afterclass.bond">
             <button class="btn-top" style="height:36px; padding:0 14px; background:var(--btn-submit); color:var(--btn-submit-text, #fff);" onclick="copyShareUrl('share-public-url-input')">
               <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-copy"></use></svg>
               Copy
@@ -1144,31 +1316,9 @@
           </div>
         </div>
 
-        <!-- Local Wi-Fi Link Box (Host Only - Never Exposed to Visitors) -->
-        {% if is_host and lan_ip %}
-        <div class="share-card-section" style="background:var(--bg-form); border:1px solid var(--border-post); border-radius:6px; padding:14px; margin-bottom:14px;">
-          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
-            <strong style="display:inline-flex; align-items:center; gap:6px; font-size:13.5px; color:var(--text-main);">
-              <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-link"></use></svg>
-              Host Only: Local Wi-Fi Link
-            </strong>
-          </div>
-          <p style="font-size:12px; color:var(--text-date); margin:0 0 10px; line-height:1.4;">
-            Visible only to you as the host.
-          </p>
-          <div style="display:flex; gap:8px; align-items:center;">
-            <input type="text" id="share-lan-url-input" class="compose-textarea" readonly style="margin-bottom:0; height:36px; font-family:monospace; font-size:12px; flex:1; background:var(--input-bg); border-color:var(--input-border);" value="http://{{ lan_ip }}:{{ port }}/">
-            <button class="btn-top" style="height:36px; padding:0 14px;" onclick="copyShareUrl('share-lan-url-input')">
-              <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-copy"></use></svg>
-              Copy
-            </button>
-          </div>
-        </div>
-        {% endif %}
+                
 
-
-        <!-- QR Code Box -->
-        <div style="display:flex; align-items:center; gap:16px; background:var(--bg-form); border:1px solid var(--border-post); border-radius:6px; padding:14px; margin-bottom:14px;">
+                <div style="display:flex; align-items:center; gap:16px; background:var(--bg-form); border:1px solid var(--border-post); border-radius:6px; padding:14px; margin-bottom:14px;">
           <div style="background:#fff; padding:6px; border-radius:6px; display:inline-flex; flex-shrink:0;">
             <img id="share-qr-img" src="/api/qrcode" alt="QR Code" style="width:100px; height:100px; display:block;">
           </div>
@@ -1185,9 +1335,8 @@
           </div>
         </div>
 
-        <!-- Share Actions -->
-        <div style="display:flex; gap:10px; justify-content:flex-end;">
-          <button class="btn-top" id="btn-native-share" style="background:#25d366; color:#fff; border-color:#25d366;" onclick="nativeShareLink()">
+                <div style="display:flex; gap:10px; justify-content:flex-end;">
+          <button class="btn-top" id="btn-native-share" style="background:var(--btn-submit); color:var(--btn-submit-text);" onclick="nativeShareLink()">
             <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-share"></use></svg>
             Share via Apps
           </button>
@@ -1197,13 +1346,11 @@
     </div>
   </div>
 
-
-  <!-- Anonymous Feedback Modal -->
-  <div id="modal-feedback" class="modal-overlay" onclick="if(event.target === this) closeModals()">
+    <div id="modal-feedback" class="modal-overlay" onclick="if(event.target === this) closeModals()">
     <div class="modal-content" style="max-width: 480px;">
       <div class="modal-header">
         <span style="display:inline-flex; align-items:center; gap:8px;">
-          <svg class="ui-icon ui-icon-sm" aria-hidden="true" style="color:#ec4899;"><use href="#icon-secret-envelope"></use></svg>
+          <svg class="ui-icon ui-icon-sm" aria-hidden="true" ><use href="#icon-secret-envelope"></use></svg>
           Anonymous Feedback Form
         </span>
         <button class="modal-close-btn" onclick="closeModals()" aria-label="Close modal">
@@ -1216,27 +1363,25 @@
       </p>
 
       <form onsubmit="submitAnonymousFeedback(event)" style="display:flex; flex-direction:column; gap:12px;">
-        <div>
-          <label style="font-size:12px; font-weight:600; display:block; margin-bottom:4px; color:var(--text-main);">Category</label>
-          <select id="feedback-category" class="theme-selector" style="width:100%; height:36px; padding:6px 10px; font-size:13px;">
-            <option value="General Suggestion">💡 General Suggestion</option>
-            <option value="Feature Request">🚀 Feature Request</option>
-            <option value="Stream / Department Issue">🏛️ Stream / Department Issue</option>
-            <option value="Bug Report">🐛 Bug Report / Technical Glitch</option>
-            <option value="Appreciation">❤️ Appreciation / Compliment</option>
-          </select>
-        </div>
-
-        <div>
-          <label style="font-size:12px; font-weight:600; display:block; margin-bottom:4px; color:var(--text-main);">Experience Rating</label>
-          <div class="feedback-star-rating" id="feedback-star-rating">
-            <span class="star-btn active" data-rating="1" onclick="setFeedbackRating(1)">★</span>
-            <span class="star-btn active" data-rating="2" onclick="setFeedbackRating(2)">★</span>
-            <span class="star-btn active" data-rating="3" onclick="setFeedbackRating(3)">★</span>
-            <span class="star-btn active" data-rating="4" onclick="setFeedbackRating(4)">★</span>
-            <span class="star-btn active" data-rating="5" onclick="setFeedbackRating(5)">★</span>
-            <span id="feedback-rating-label" style="font-size:12px; color:var(--text-date); margin-left:8px;">5 / 5 Stars</span>
+        <div class="feedback-rating-wrap">
+          <div class="feedback-star-rating" id="feedback-star-rating" role="radiogroup" aria-label="Rating" onmouseleave="resetFeedbackRatingPreview()">
+            <button type="button" class="star-btn active" data-rating="1" onclick="setFeedbackRating(1)" onmouseenter="previewFeedbackRating(1)" aria-label="1 star">
+              <svg class="ui-icon star-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-star"></use></svg>
+            </button>
+            <button type="button" class="star-btn active" data-rating="2" onclick="setFeedbackRating(2)" onmouseenter="previewFeedbackRating(2)" aria-label="2 stars">
+              <svg class="ui-icon star-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-star"></use></svg>
+            </button>
+            <button type="button" class="star-btn active" data-rating="3" onclick="setFeedbackRating(3)" onmouseenter="previewFeedbackRating(3)" aria-label="3 stars">
+              <svg class="ui-icon star-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-star"></use></svg>
+            </button>
+            <button type="button" class="star-btn active" data-rating="4" onclick="setFeedbackRating(4)" onmouseenter="previewFeedbackRating(4)" aria-label="4 stars">
+              <svg class="ui-icon star-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-star"></use></svg>
+            </button>
+            <button type="button" class="star-btn active" data-rating="5" onclick="setFeedbackRating(5)" onmouseenter="previewFeedbackRating(5)" aria-label="5 stars">
+              <svg class="ui-icon star-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-star"></use></svg>
+            </button>
           </div>
+          <span id="feedback-rating-label" class="feedback-rating-badge">5 / 5 · Excellent</span>
           <input type="hidden" id="feedback-rating-val" value="5">
         </div>
 
@@ -1256,7 +1401,526 @@
     </div>
   </div>
 
-  <!-- Toast Notifications Container -->
+  <div id="modal-web3" class="modal-overlay" onclick="if(event.target === this) { closeWeb3Modal(); closeModals(); }">
+    <div class="modal-content" style="max-width: 580px; max-height: 88vh; overflow-y: auto;">
+      <div class="modal-header">
+        <span style="display:inline-flex; align-items:center; gap:8px; font-weight:700; color:var(--text-main);">
+          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-crown"></use></svg>
+          ChatCoin (CHAT) &amp; VIP Perks
+        </span>
+        <button class="modal-close-btn" onclick="closeWeb3Modal(); closeModals();" aria-label="Close modal">
+          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-x"></use></svg>
+        </button>
+      </div>
+
+            <div class="wallet-card" style="margin-top: 6px;">
+        <div class="wallet-status-row">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <div id="web3-status-dot" style="width:10px; height:10px; border-radius:50%; background:var(--text-muted);"></div>
+            <strong id="web3-wallet-address" style="font-size:13px; font-family:var(--font-mono); color:var(--text-main);">Wallet Not Connected</strong>
+          </div>
+        </div>
+
+        <div class="wallet-balances-grid">
+          <div class="wallet-balance-box">
+            <div class="wallet-balance-label">Your CHAT Balance</div>
+            <div class="wallet-balance-val" id="web3-token-balance">0 CHAT</div>
+          </div>
+          <div class="wallet-balance-box">
+            <div class="wallet-balance-label">Permanent Identity Status</div>
+            <div class="wallet-balance-val" id="web3-ip-status" style="font-size:13px; color:var(--text-main);">Checking...</div>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+          <button id="btn-connect-metamask" class="btn-web3-action" style="flex:1;" onclick="connectMetaMask()">
+            <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-wallet"></use></svg>
+            <span>Connect MetaMask</span>
+          </button>
+          <button id="btn-add-act-token" class="btn-web3-secondary" onclick="addTokenToMetaMask()" title="Add CHAT token to MetaMask asset list">
+            + Add CHAT to MetaMask
+          </button>
+          <button class="btn-web3-secondary" onclick="refreshWeb3State()" title="Refresh balance and status">
+            ↻ Refresh
+          </button>
+        </div>
+      </div>
+
+      <!-- Free 200 CHAT Faucet Claim Box -->
+      <div class="wallet-faucet-box" style="margin-bottom:14px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+          <strong style="font-size:13px; color:var(--text-main); display:inline-flex; align-items:center; gap:6px;">
+            <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-download"></use></svg>
+            Claim 200 CHAT Reward
+          </strong>
+          <span id="claim-badge-status" style="font-size:11px; padding:2px 8px; border-radius:10px; background:rgba(245, 158, 11, 0.15); color:var(--text-main);">200 CHAT / Device</span>
+        </div>
+        <p style="font-size:12px; color:var(--text-muted); margin:0 0 10px; line-height:1.4;">
+          Paste your Ethereum wallet address to receive your 200 CHAT tokens reward (APK bonus).
+        </p>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="apk-claim-wallet-input" class="compose-textarea" placeholder="Enter wallet address (0x...)" style="margin-bottom:0; height:36px; font-family:monospace; font-size:12px; flex:1;">
+          <button id="btn-claim-apk-tokens" class="btn-web3-action" style="width:auto; padding:0 16px; height:36px;" onclick="claimApkTokens()">
+            Claim 200 CHAT
+          </button>
+        </div>
+      </div>
+
+      <!-- Feature Catalog List -->
+      <div style="margin-bottom: 14px;">
+        <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin-bottom: 8px;">
+          Available CHAT Perks &amp; Features
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:10px;">
+
+          <div style="background:var(--bg-form); border:1px solid var(--border-post); border-radius:var(--radius); padding:12px; display:flex; justify-content:space-between; align-items:center; gap:12px;">
+            <div style="flex:1;">
+              <div style="font-weight:600; font-size:13px; color:var(--text-main); display:flex; align-items:center; gap:6px;">
+                <span>🔒 10-Day Mutual Private Room</span>
+                <span style="font-size:11px; font-weight:700; color:var(--text-main); background:rgba(245,158,11,0.15); padding:1px 6px; border-radius:4px;">150 CHAT</span>
+              </div>
+              <div style="font-size:11.5px; color:var(--text-muted); margin-top:3px; line-height:1.4;">
+                Both chat partners mutually agree; chat persists for 10 days and is never deleted on refresh or disconnect.
+              </div>
+            </div>
+            <button class="btn-web3-secondary" style="width:auto; padding:6px 14px; font-size:12px; white-space:nowrap;" onclick="triggerRoomPersistenceFlow()">
+              Select Chat
+            </button>
+          </div>
+
+          <div style="background:var(--bg-form); border:1px solid var(--border-post); border-radius:var(--radius); padding:12px; display:flex; justify-content:space-between; align-items:center; gap:12px;">
+            <div style="flex:1;">
+              <div style="font-weight:600; font-size:13px; color:var(--text-main); display:flex; align-items:center; gap:6px;">
+                <span>🏷️ Custom Group Name &amp; 10-Day Life</span>
+                <span id="feature-3-badge" style="font-size:11px; font-weight:700; color:var(--text-main); background:rgba(245,158,11,0.15); padding:1px 6px; border-radius:4px;">200 CHAT</span>
+              </div>
+              <div style="font-size:11.5px; color:var(--text-muted); margin-top:3px; line-height:1.4;">
+                Set a custom name for your group chat and preserve it for 10 days across all member disconnects.
+              </div>
+            </div>
+            <button class="btn-web3-secondary" style="width:auto; padding:6px 14px; font-size:12px; white-space:nowrap;" onclick="triggerCustomizeGroupFlow()">
+              Select Group
+            </button>
+          </div>
+
+          <div style="background:var(--bg-hover); border:1px solid var(--border-post); border-radius:var(--radius); padding:12px; display:flex; justify-content:space-between; align-items:center; gap:12px;">
+            <div style="flex:1;">
+              <div style="font-weight:700; font-size:13px; color:var(--text-main); display:flex; align-items:center; gap:6px;">
+                <span>👑 All-in-One VIP Pass (30 Days)</span>
+                <span style="font-size:11px; font-weight:700; color:var(--accent-text); background:var(--accent); padding:1px 6px; border-radius:4px;">300 CHAT</span>
+              </div>
+              <div style="font-size:11.5px; color:var(--text-muted); margin-top:3px; line-height:1.4;">
+                Includes permanent username lock, golden VIP badge on every post, priority matching, and 10-day persistence perks.
+              </div>
+            </div>
+            <button class="btn-web3-action" style="width:auto; padding:6px 14px; font-size:12px; white-space:nowrap;" onclick="triggerVipPassFlow()">
+              VIP Pass
+            </button>
+          </div>
+        </div>
+      </div>
+
+            <div class="wallet-card" style="margin-bottom: 0;">
+        <strong style="font-size:13px; color:var(--text-main); display:block; margin-bottom:6px;">
+          Send CHAT to Another User
+        </strong>
+        <p style="font-size:12px; color:var(--text-muted); margin:0 0 10px; line-height:1.4;">
+          Transfer your ChatCoin (CHAT) tokens directly to another student or peer over Sepolia testnet.
+        </p>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <input type="text" id="transfer-recipient-input" class="compose-textarea" placeholder="Recipient Ethereum address (0x...)" style="margin-bottom:0; height:36px; font-family:monospace; font-size:12px;">
+          <div style="display:flex; gap:8px;">
+            <input type="number" id="transfer-amount-input" class="compose-textarea" placeholder="Amount (CHAT)" min="1" step="1" style="margin-bottom:0; height:36px; font-size:12px; flex:1;">
+            <button class="btn-web3-action" style="width:auto; padding:0 20px; height:36px;" onclick="transferTokens()">
+              Send CHAT
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Modal: Mobile MetaMask Direct Payment Assistant -->
+  <div id="modal-mobile-payment" class="modal-overlay" onclick="if(event.target === this) closeMobilePaymentModal()">
+    <div class="modal-content" style="max-width: 440px; padding: 20px; text-align: center; border-radius: var(--radius-lg, 16px);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <span style="font-weight:700; font-size:15px; display:inline-flex; align-items:center; gap:8px;">
+          <span>🦊</span> MetaMask Payment
+        </span>
+        <button class="modal-close-btn" onclick="closeMobilePaymentModal()" aria-label="Close modal">
+          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-x"></use></svg>
+        </button>
+      </div>
+
+      <div style="background: var(--bg-subcard, #1e293b); border: 1px solid var(--border-subtle, #334155); border-radius: 12px; padding: 16px; margin-bottom: 16px;">
+        <div id="mm-modal-feature-title" style="font-size:15px; font-weight:700; color:var(--text-main); margin-bottom:4px;">Feature Name</div>
+        <div id="mm-modal-price" style="font-size:22px; font-weight:800; color:#f59e0b; margin-bottom:8px;">150 CHAT</div>
+        <div style="font-size:11.5px; color:var(--text-muted); word-break:break-all;">
+          Treasury: <span class="cell-mono" id="mm-modal-treasury">0x60971f...ea11</span>
+        </div>
+      </div>
+
+      <div id="mm-modal-status-box" style="margin-bottom:16px; padding:12px; background:rgba(59,130,246,0.1); border:1px solid rgba(59,130,246,0.25); border-radius:8px; font-size:12.5px; color:var(--text-main);">
+        <div style="display:flex; align-items:center; justify-content:center; gap:8px; margin-bottom:4px;">
+          <span class="pulse-dot">●</span>
+          <strong id="mm-modal-status-text">Direct payment opened in MetaMask</strong>
+        </div>
+        <div style="font-size:11px; color:var(--text-muted);">Please verify and tap Confirm in MetaMask. Once paid, this window will automatically unlock your perks.</div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;">
+        <button type="button" class="btn-top" id="mm-modal-reopen-btn" style="background:#f59e0b; color:#000; font-weight:700; padding:11px; border-radius:8px; border:none; font-size:13.5px; width:100%; display:inline-flex; align-items:center; justify-content:center; gap:8px; cursor:pointer;">
+          <span>🚀 Re-open MetaMask Payment</span>
+        </button>
+        <button type="button" class="btn-top" id="mm-modal-eth-btn" style="background:transparent; border:1px solid rgba(59,130,246,0.4); color:var(--primary, #3b82f6); font-size:12px; padding:8px; border-radius:8px; cursor:pointer; display:none;">
+          💎 Or Send via Sepolia ETH
+        </button>
+        <button type="button" class="btn-top" id="mm-modal-browser-btn" style="background:transparent; border:1px solid var(--border-medium, #475569); color:var(--text-muted); font-size:12px; padding:8px; border-radius:8px; cursor:pointer;">
+          🌐 Or Open inside MetaMask In-App Browser
+        </button>
+      </div>
+
+      <div style="border-top:1px solid var(--border-subtle, #334155); padding-top:12px; text-align:left;">
+        <div style="font-size:11px; font-weight:600; color:var(--text-muted); margin-bottom:6px;">ALREADY PAID? VERIFY NOW:</div>
+        <div style="display:flex; gap:6px;">
+          <input type="text" id="mm-modal-tx-input" class="compose-textarea" placeholder="Tx hash (0x...) or wallet address" style="margin-bottom:0; height:36px; font-size:11.5px; flex:1; font-family:monospace;">
+          <button type="button" class="btn-web3-action" id="mm-modal-verify-btn" style="width:auto; height:36px; padding:0 14px; font-size:12px;" onclick="verifyMobilePaymentManual()">
+            Verify
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Select Private Room for 10-Day Mutual Lock -->
+  <div id="modal-select-private-room" class="modal-overlay" onclick="if(event.target === this) closeModals()">
+    <div class="modal-content" style="max-width: 480px; max-height: 85vh; display: flex; flex-direction: column;">
+      <div class="modal-header">
+        <span style="display:inline-flex; align-items:center; gap:8px; font-weight:700; color:var(--text-main);">
+          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-shield"></use></svg>
+          Select Private Chat (10-Day Mutual Lock)
+        </span>
+        <button class="modal-close-btn" onclick="closeModals()" aria-label="Close modal">
+          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-x"></use></svg>
+        </button>
+      </div>
+
+      <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 12px; line-height: 1.4;">
+        Select an active 1-on-1 private chat to lock for 10 days. Both you and your chat partner must agree before payment (150 CHAT).
+      </p>
+
+      <div id="private-room-selection-list" style="overflow-y:auto; max-height:360px; margin-bottom:12px;">
+        <!-- Injected via chat.js renderPrivateRoomSelectionList() -->
+      </div>
+
+      <div style="display:flex; justify-content:flex-end;">
+        <button type="button" class="btn-top" onclick="closeModals()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Select Created Group for Custom Name & 10-Day Life -->
+  <div id="modal-select-custom-group" class="modal-overlay" onclick="if(event.target === this) closeModals()">
+    <div class="modal-content" style="max-width: 480px; max-height: 85vh; display: flex; flex-direction: column;">
+      <div class="modal-header">
+        <span style="display:inline-flex; align-items:center; gap:8px; font-weight:700; color:var(--text-main);">
+          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-palette"></use></svg>
+          Select Group for 10-Day Customization
+        </span>
+        <button class="modal-close-btn" onclick="closeModals()" aria-label="Close modal">
+          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-x"></use></svg>
+        </button>
+      </div>
+
+      <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 12px; line-height: 1.4;">
+        Select one of your created groups to rename and persist for 10 days (200 CHAT), or create a brand new group.
+      </p>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <span style="font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted);">
+          Your Created Groups
+        </span>
+        <button class="btn-web3-action" style="width:auto; padding:4px 12px; font-size:12px; display:inline-flex; align-items:center; gap:4px;" onclick="promptCreateAndCustomizeGroup(3)">
+          <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-plus"></use></svg>
+          <span>Create New Group</span>
+        </button>
+      </div>
+
+      <div id="custom-group-selection-list" style="overflow-y:auto; max-height:340px; margin-bottom:12px;">
+        <!-- Injected via chat.js renderCustomGroupSelectionList() -->
+      </div>
+
+      <div style="display:flex; justify-content:flex-end;">
+        <button type="button" class="btn-top" onclick="closeModals()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: VIP Pass Options (Profile or Group) -->
+  <div id="modal-select-vip-group" class="modal-overlay" onclick="if(event.target === this) closeModals()">
+    <div class="modal-content" style="max-width: 500px; max-height: 85vh; display: flex; flex-direction: column;">
+      <div class="modal-header">
+        <span style="display:inline-flex; align-items:center; gap:8px; font-weight:700; color:var(--text-main);">
+          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-crown"></use></svg>
+          All-in-One VIP Pass (300 CHAT)
+        </span>
+        <button class="modal-close-btn" onclick="closeModals()" aria-label="Close modal">
+          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-x"></use></svg>
+        </button>
+      </div>
+
+      <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.4;">
+        VIP Pass gives 30-day permanent handle reservation, golden VIP badge on all posts, and 10-day persistence perks. Choose how you would like to apply it:
+      </p>
+
+      <!-- Option 1: Profile VIP directly -->
+      <div style="background:var(--bg-form); border:1px solid var(--border-post); border-radius:var(--radius); padding:12px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; gap:12px;">
+        <div style="flex:1;">
+          <div style="font-weight:600; font-size:13px; color:var(--text-main);">Activate for Profile Only</div>
+          <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">
+            Reserve your current anonymous handle and get golden VIP status across all public boards.
+          </div>
+        </div>
+        <button class="btn-web3-action" style="width:auto; padding:6px 14px; font-size:12px; white-space:nowrap;" onclick="closeModals(); buyFeature(4, 300);">
+          Profile VIP (300 CHAT)
+        </button>
+      </div>
+
+      <!-- Option 2: Group persistence + VIP -->
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <span style="font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted);">
+          Or Apply to a Created Group (10-Day Lock + VIP)
+        </span>
+        <button class="btn-web3-action" style="width:auto; padding:4px 12px; font-size:12px; display:inline-flex; align-items:center; gap:4px;" onclick="promptCreateAndCustomizeGroup(4)">
+          <svg class="ui-icon ui-icon-xs" aria-hidden="true"><use href="#icon-plus"></use></svg>
+          <span>Create New Group</span>
+        </button>
+      </div>
+
+      <div id="vip-group-selection-list" style="overflow-y:auto; max-height:280px; margin-bottom:12px;">
+        <!-- Injected via chat.js renderVipGroupSelectionList() -->
+      </div>
+
+      <div style="display:flex; justify-content:flex-end;">
+        <button type="button" class="btn-top" onclick="closeModals()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-room-lock" class="modal-overlay" onclick="if(event.target === this) closeModals()">
+    <div class="modal-content" style="max-width: 480px;">
+      <div class="modal-header">
+        <span style="display:inline-flex; align-items:center; gap:8px; font-weight:700; color:var(--text-main);">
+          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-shield"></use></svg>
+          10-Day Mutual Private Room
+        </span>
+        <button class="modal-close-btn" onclick="closeModals()" aria-label="Close modal">
+          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-x"></use></svg>
+        </button>
+      </div>
+
+      <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.4;">
+        To keep this private chat active for 10 days, <strong>both chat partners must agree</strong>. Once mutually agreed, only one person needs to pay 150 CHAT to lock the room.
+      </p>
+
+      <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px;">
+        <div id="lock-user-a-card" style="background:var(--bg-form); border:1px solid var(--border-post); border-radius:var(--radius); padding:10px 14px; display:flex; align-items:center; justify-content:space-between;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span id="lock-user-a-name" style="font-weight:600; font-size:13px; color:var(--text-main);">User 1</span>
+          </div>
+          <span id="lock-user-a-status" style="font-size:11px; padding:2px 8px; border-radius:10px; background:var(--bg-hover); color:var(--text-muted); border:1px solid var(--border-post); font-weight:600;">Pending Agreement</span>
+        </div>
+
+        <div id="lock-user-b-card" style="background:var(--bg-form); border:1px solid var(--border-post); border-radius:var(--radius); padding:10px 14px; display:flex; align-items:center; justify-content:space-between;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span id="lock-user-b-name" style="font-weight:600; font-size:13px; color:var(--text-main);">User 2</span>
+          </div>
+          <span id="lock-user-b-status" style="font-size:11px; padding:2px 8px; border-radius:10px; background:var(--bg-hover); color:var(--text-muted); border:1px solid var(--border-post); font-weight:600;">Pending Agreement</span>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button id="btn-agree-lock-room" class="btn-web3-secondary" style="width:100%; height:38px;" onclick="agreeToRoomPersistence(true)">
+          ✓ I Agree to 10-Day Room Lock
+        </button>
+        <button id="btn-pay-lock-room" class="btn-web3-action" style="width:100%; height:40px; display:none;" onclick="payRoomPersistence()">
+          Pay 150 CHAT to Activate (10 Days)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-customize-group" class="modal-overlay" onclick="if(event.target === this) closeModals()">
+    <div class="modal-content" style="max-width: 480px;">
+      <div class="modal-header">
+        <span style="display:inline-flex; align-items:center; gap:8px; font-weight:700; color:var(--text-main);">
+          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-palette"></use></svg>
+          Custom Group Name &amp; 10-Day Life
+        </span>
+        <button class="modal-close-btn" onclick="closeModals()" aria-label="Close modal">
+          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-x"></use></svg>
+        </button>
+      </div>
+
+      <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.4;">
+        Choose a custom name for your group and lock it for 10 days. The room will persist even if all members leave or disconnect (200 CHAT).
+      </p>
+
+      <div style="margin-bottom:14px;">
+        <label style="font-size:12px; font-weight:600; display:block; margin-bottom:4px; color:var(--text-main);">Custom Group Name</label>
+        <input type="text" id="custom-group-name-input" class="compose-textarea" placeholder="e.g. Campus Study Squad" maxlength="60" style="margin-bottom:0; height:38px; font-size:13px;">
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="btn-top" onclick="closeModals()">Cancel</button>
+        <button type="button" class="btn-web3-action" style="width:auto; padding:0 18px; height:38px;" onclick="saveCustomGroup()">
+          Pay 200 CHAT &amp; Save
+        </button>
+      </div>
+    </div>
+  </div>
+
+    <!-- Download App Modal -->
+    <div id="modal-download-app" class="modal-overlay" onclick="if(event.target === this) closeModals()">
+    <div class="modal-content" style="max-width: 460px; text-align: center;">
+      <div class="modal-header" style="justify-content: flex-end; border-bottom: none; padding-bottom: 0;">
+        <button class="modal-close-btn" onclick="closeModals()" aria-label="Close modal">
+          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-x"></use></svg>
+        </button>
+      </div>
+
+      <div style="margin-top: -10px; margin-bottom: 16px;">
+        <img src="/static/final-image.jpg" alt="AfterClass App Icon" style="width: 76px; height: 76px; border-radius: 20px; box-shadow: 0 8px 24px rgba(0,0,0,0.5); border: 2px solid rgba(255,255,255,0.1); object-fit: cover;">
+        <h3 style="font-size: 20px; font-weight: 800; color: var(--text-main); margin: 12px 0 4px 0;">AfterClass Android App</h3>
+        <p style="font-size: 12.5px; color: var(--text-muted); margin: 0 0 14px 0;">100% Anonymous Campus Social • No Registration</p>
+        <span style="display:inline-block; font-size: 11px; padding: 2px 10px; border-radius: 12px; background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3); font-weight: 700;">
+          ✓ OFFICIAL RELEASE (v1.0.0)
+        </span>
+      </div>
+
+      <div style="background: var(--bg-form, rgba(255,255,255,0.04)); border: 1px solid var(--border-post, rgba(255,255,255,0.08)); border-radius: 12px; padding: 14px; text-align: left; margin-bottom: 16px;">
+        <div style="display:flex; flex-direction:column; gap:8px; font-size: 12.5px; color: var(--text-main);">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="color:var(--text-main); font-weight:700;">⚡</span>
+            <span>Instant real-time chat with zero network lag</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="color:var(--text-main); font-weight:700;">👥</span>
+            <span>Create &amp; join 24h campus groups with 1 tap</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="color:var(--text-main); font-weight:700;">🔒</span>
+            <span>Zero personal data collected: 100% anonymous</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="color:#ec4899; font-weight:700;">🔋</span>
+            <span>Ultra lightweight APK: battery and data friendly</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <a href="/download/app.apk" download="AfterClass.apk" class="btn-top" style="display:flex; align-items:center; justify-content:center; gap:8px; height:44px; font-size:14px; font-weight:700; background:var(--btn-submit); color:var(--btn-submit-text); border:none; text-decoration:none; border-radius:10px;">
+          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-download"></use></svg>
+          <span>Download Android APK</span>
+        </a>
+        <span style="font-size: 11px; color: var(--text-date);">Direct install • Compatible with Android 8.0 and newer</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="/config.js"></script>
+  <script>
+    window.COLLEGE_CONFIG = {{ college | tojson if college else '{"id": "mtisep", "name": "Sep", "title": "Sep Anonymous Board", "subtitle": "100% Anonymous // No registration // Speak freely"}' }};
+  </script>
+
+  <!-- Campus Groups Drawer (Mobile & Responsive, matching uploaded design) -->
+  <div id="drawer-campus-groups" class="modal-overlay campus-groups-overlay" style="display:none;" onclick="if(event.target === this) closeCampusGroupsDrawer();">
+    <div class="campus-groups-drawer-content" role="dialog" aria-modal="true" aria-labelledby="campus-groups-title">
+      <div class="campus-groups-drawer-header">
+        <div class="campus-groups-drawer-title" id="campus-groups-title">
+          <svg class="ui-icon ui-icon-md" aria-hidden="true" style="width:22px; height:22px;"><use href="#icon-users"></use></svg>
+          <span>Groups</span>
+        </div>
+        <button type="button" onclick="closeCampusGroupsDrawer()" class="modal-close" style="background:transparent; border:none; color:#a1a1aa; cursor:pointer; padding:4px;" aria-label="Close groups">
+          <svg class="ui-icon ui-icon-sm" style="width:20px; height:20px;"><use href="#icon-x"></use></svg>
+        </button>
+      </div>
+
+      <button type="button" class="btn-create-group-pill" onclick="closeCampusGroupsDrawer(); promptCreateNormalGroup();">
+        <svg class="ui-icon ui-icon-xs" style="width:16px; height:16px; stroke-width:2.5;"><use href="#icon-plus"></use></svg>
+        <span>Create New Group</span>
+      </button>
+
+      <!-- Segmented Tab: Active Groups vs My Groups -->
+      <div style="display:flex; gap:6px; margin: 10px 0 6px; padding: 3px; background:var(--bg-form, #1a1a1a); border-radius:var(--radius-sm); border:1px solid var(--border-post, #262626);">
+        <button type="button" id="drawer-tab-active" class="btn-top" onclick="switchDrawerGroupsTab('active')" style="flex:1; font-size:12px; font-weight:700; background:var(--btn-submit, #ffffff); color:var(--btn-submit-text, #000000); padding:6px 8px; border-radius:var(--radius-xs); border:none; text-align:center;">
+          Active Groups (<span id="campus-groups-count">0</span>)
+        </button>
+        <button type="button" id="drawer-tab-my" class="btn-top" onclick="switchDrawerGroupsTab('my')" style="flex:1; font-size:12px; font-weight:600; background:transparent; color:var(--text-muted, #888888); padding:6px 8px; border-radius:var(--radius-xs); border:none; text-align:center;">
+          My Groups (<span id="campus-my-groups-count">0</span>)
+        </button>
+      </div>
+
+      <div class="campus-groups-section-row" id="drawer-section-title-row">
+        <span class="campus-groups-section-title" id="drawer-section-title">ACTIVE GROUPS</span>
+        <span class="campus-groups-count-pill" id="campus-section-count">0</span>
+      </div>
+
+      <div class="campus-groups-items-list" id="campus-groups-items-list">
+        <!-- Populated dynamically by renderCampusGroupsDrawer() -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       SERVER OFFLINE FULL-PAGE SCREEN
+       Shown when backend server is inactive / down
+       ========================================== -->
+  <div id="server-offline-screen" class="server-offline-screen" style="display:none;" aria-live="polite">
+    <div class="server-offline-card">
+      <div class="server-offline-icon-wrap">
+        <div class="server-offline-beacon"></div>
+        <div class="server-offline-icon-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:28px; height:28px;">
+            <rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect>
+            <rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect>
+            <line x1="6" y1="6" x2="6.01" y2="6"></line>
+            <line x1="6" y1="18" x2="6.01" y2="18"></line>
+            <line x1="2" y1="2" x2="22" y2="22" stroke="#ef4444" stroke-width="2.5"></line>
+          </svg>
+        </div>
+      </div>
+      <h1 class="server-offline-title">Server is Offline</h1>
+      <p class="server-offline-desc">
+        The campus chat server is currently offline or undergoing maintenance. While we reconnect, explore our interactive games!
+      </p>
+      
+      <div class="server-offline-actions">
+        <a href="https://fun.afterclass.bond" id="btn-server-offline-play" class="btn-server-offline-play" title="Play Games on fun.afterclass.bond">
+          <svg viewBox="0 0 24 24" fill="currentColor" style="width:18px; height:18px;">
+            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+          </svg>
+          <span>Play</span>
+        </a>
+        <button type="button" class="btn-server-offline-retry" id="btn-server-offline-retry" onclick="retryServerConnection()" title="Retry Server Connection">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px; height:15px;">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+          </svg>
+          <span id="server-offline-retry-text">Retry</span>
+        </button>
+      </div>
+
+      <div class="server-offline-status-bar" id="server-offline-status-bar">
+        <span class="server-offline-dot"></span>
+        <span id="server-offline-status-text">Auto-reconnecting when server is active...</span>
+      </div>
+    </div>
+  </div>
+
   <div id="toast-container" class="toast-container"></div>
 
   <script src="/static/js/chat.js?v={{ cache_v }}"></script>

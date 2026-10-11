@@ -7,6 +7,7 @@ import hashlib
 import random
 import asyncio
 import hmac
+import secrets
 import re
 import ipaddress
 from collections import defaultdict
@@ -49,9 +50,12 @@ app = FastAPI(title="AnonChat", docs_url=None, redoc_url=None, openapi_url=None)
 # Compression Middleware
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
+# CORS restricted strictly to approved domains, Cloudflare Pages, tunnels, and local development
+ALLOWED_CORS_ORIGIN_REGEX = r"^(https?://(localhost|127\.0\.0\.1)(:\d+)?|https://([a-zA-Z0-9-]+\.)*(afterclass\.bond|trycloudflare\.com|pages\.dev|cloudflarepages\.com))$"
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=r".*",
+    allow_origin_regex=ALLOWED_CORS_ORIGIN_REGEX,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -70,7 +74,7 @@ app.mount("/static", CloudflareCachedStaticFiles(directory=str(config.BASE_DIR /
 app.mount("/admin/css", CloudflareCachedStaticFiles(directory=str(config.BASE_DIR / "admin" / "css")), name="admin_css")
 app.mount("/admin/js", CloudflareCachedStaticFiles(directory=str(config.BASE_DIR / "admin" / "js")), name="admin_js")
 app.mount("/admin-static", CloudflareCachedStaticFiles(directory=str(config.BASE_DIR / "admin")), name="admin_static")
-app.mount("/fun", StaticFiles(directory=str(config.BASE_DIR / "static" / "fun"), html=True), name="fun_site")
+app.mount("/fun", StaticFiles(directory=str(config.BASE_DIR / "fun"), html=True), name="fun_site")
 
 @app.get("/uploads/{file_path:path}")
 async def serve_uploads(file_path: str):
@@ -116,6 +120,16 @@ PENTEST_AND_CAM_PATH_RE = re.compile(
     re.IGNORECASE
 )
 
+def get_device_token(request: Request) -> str:
+    token = request.cookies.get("anon_auth_token")
+    if not token:
+        token = request.headers.get("x-device-token")
+    if not token and hasattr(request, "state"):
+        token = getattr(request.state, "device_token", "")
+    if token and isinstance(token, str) and 20 <= len(token) <= 128 and re.match(r'^[a-zA-Z0-9_-]+$', token):
+        return token
+    return ""
+
 # Security Headers, Anti-Fingerprinting & Anti-Pentest Middleware
 @app.middleware("http")
 async def security_headers_middleware(request: Request, call_next):
@@ -126,6 +140,15 @@ async def security_headers_middleware(request: Request, call_next):
     client_ip = get_client_ip(request)
     session_id = request.cookies.get("session_id", "")
     public_id = request.cookies.get("public_id", "")
+
+    # Persistent anonymous device token for private room authorization
+    device_token = request.cookies.get("anon_auth_token") or request.headers.get("x-device-token")
+    need_set_token = False
+    if not device_token or len(str(device_token)) < 20 or not re.match(r'^[a-zA-Z0-9_-]+$', str(device_token)):
+        device_token = secrets.token_urlsafe(32)
+        need_set_token = True
+    request.state.device_token = device_token
+    request.state.need_set_device_token = need_set_token
 
     # Exclude static assets and animal avatar images from false positives
     is_exempt = path.startswith("/static/") or path.startswith("/api/animal/")
@@ -233,6 +256,15 @@ async def security_headers_middleware(request: Request, call_next):
         "frame-ancestors 'none';"
     )
     response.headers["Content-Security-Policy"] = csp
+    if getattr(request.state, "need_set_device_token", False) and not is_threat and not path.startswith(("/static/", "/internal/")):
+        response.set_cookie(
+            key="anon_auth_token",
+            value=getattr(request.state, "device_token", ""),
+            max_age=31536000,
+            path="/",
+            httponly=True,
+            samesite="lax"
+        )
     return response
 
 async def auto_cleanup_expired_groups_loop():
@@ -332,22 +364,19 @@ def resolve_client_identity(
     body_data: Optional[dict] = None
 ) -> Tuple[str, dict, bool, list, Optional[dict]]:
     """
-    Unified, reliable identity resolver that guarantees user identity never flips on refresh.
-    Priority:
+    Identity resolver:
     1. Active VIP / Premium check (by requested_pid, requested_wallet, IPv6 /64 subnet, or IP)
-    2. Explicit requested_pid from client localStorage/cookie (if valid 8-char hex)
-    3. Deterministic generate_public_id(client_ip, session_id)
+    2. Deterministic anonymous identity derived from client IP + session_id (changes on fresh session / refresh)
     """
     if request:
         if not client_ip:
             client_ip = get_client_ip(request)
         if not session_id:
             session_id = request.query_params.get("session_id") or request.cookies.get("session_id") or ""
-        if not requested_pid:
+        if requested_pid is None:
             requested_pid = (
                 request.headers.get("x-anon-public-id")
                 or request.query_params.get("public_id")
-                or request.cookies.get("anon_pid")
                 or (body_data.get("public_id") if body_data else None)
                 or ""
             )
@@ -375,13 +404,9 @@ def resolve_client_identity(
         )
         return public_id, animal, True, prem.get("features_list", []), prem
 
-    # 2. If client supplied a stored public_id from localStorage / cookie, preserve it
-    if clean_pid and re.match(r'^[a-f0-9]{8}$', clean_pid):
-        public_id = clean_pid
-        animal = animal_avatars.get_animal_for_public_id(public_id)
-        return public_id, animal, False, [], None
-
-    # 3. Fallback to IP + session hash
+    # 2. Derive deterministic identity from client IP + session
+    if not session_id:
+        session_id = "sess_" + uuid.uuid4().hex[:16]
     public_id = generate_public_id(client_ip, session_id)
     animal = animal_avatars.get_animal_for_public_id(public_id)
     return public_id, animal, False, [], None
@@ -447,13 +472,14 @@ class ConnectionManager:
             if self._in_flight_handshakes[client_ip] <= 0:
                 del self._in_flight_handshakes[client_ip]
 
-    async def connect(self, websocket: WebSocket, ip: str, session_id: str, public_id: str, anon_name: str, anon_avatar: str, sci_name: str, is_host: bool, user_agent: str, is_vip: bool = False, college_id: str = "mtisep"):
+    async def connect(self, websocket: WebSocket, ip: str, session_id: str, public_id: str, anon_name: str, anon_avatar: str, sci_name: str, is_host: bool, user_agent: str, is_vip: bool = False, college_id: str = "mtisep", device_token: str = ""):
         self.release_handshake(ip)
         await websocket.accept()
         self.active_connections[websocket] = {
             "ip": ip,
             "session_id": session_id,
             "public_id": public_id,
+            "device_token": device_token,
             "anon_name": anon_name,
             "anon_avatar": anon_avatar,
             "sci_name": sci_name,
@@ -795,7 +821,7 @@ def get_request_college(request: Request) -> Tuple[dict, bool]:
 async def index_page(request: Request, response: Response):
     host_hdr = (request.headers.get("host") or "").lower()
     if host_hdr.startswith("fun."):
-        fun_file = config.BASE_DIR / "static" / "fun" / "index.html"
+        fun_file = config.BASE_DIR / "fun" / "index.html"
         if fun_file.exists():
             return FileResponse(fun_file, headers={"Cache-Control": "no-cache"})
 
@@ -803,14 +829,17 @@ async def index_page(request: Request, response: Response):
     is_host = is_host_client(client_ip, request.cookies, request=request)
     college_info, _ = get_request_college(request)
     
-    raw_sess = request.cookies.get("session_id") or request.query_params.get("session_id")
-    if not raw_sess:
-        session_id = "sess_" + uuid.uuid4().hex[:16]
-    else:
-        session_id = raw_sess
+    # Fresh session generated on every page visit so user gets a new username and profile pic on refresh
+    session_id = "sess_" + uuid.uuid4().hex[:16]
 
     public_url = tunnel.get_public_url()
     cache_v = int(time.time())
+
+    public_id, animal, is_vip, premium_features, prem = resolve_client_identity(
+        request=request,
+        client_ip=client_ip,
+        session_id=session_id
+    )
 
     res = templates.TemplateResponse("index.html", {
         "request": request,
@@ -819,8 +848,19 @@ async def index_page(request: Request, response: Response):
         "college": college_info,
         "session_id": session_id,
         "public_url": public_url,
-        "cache_v": cache_v
+        "cache_v": cache_v,
+        "animal": animal,
+        "public_id": public_id,
+        "is_vip": is_vip,
+        "is_reserved": bool(prem),
+        "premium_features": premium_features
     })
+    res.set_cookie("session_id", session_id, max_age=86400, path="/", samesite="lax")
+    res.delete_cookie("anon_pid", path="/")
+    dev_token = get_device_token(request)
+    if not dev_token:
+        dev_token = getattr(request.state, "device_token", "") or secrets.token_urlsafe(32)
+        res.set_cookie("anon_auth_token", dev_token, max_age=31536000, path="/", httponly=True, samesite="lax")
     res.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
     return res
 
@@ -828,17 +868,26 @@ async def index_page(request: Request, response: Response):
 @app.get("/fun", response_class=HTMLResponse)
 @app.get("/fun/", response_class=HTMLResponse)
 async def fun_page_endpoint(request: Request):
-    fun_file = config.BASE_DIR / "static" / "fun" / "index.html"
+    fun_file = config.BASE_DIR / "fun" / "index.html"
     if fun_file.exists():
         return FileResponse(fun_file, headers={"Cache-Control": "no-cache"})
     return HTMLResponse("<h1>Fun games coming soon</h1>", status_code=404)
+
+
+@app.get("/offline", response_class=HTMLResponse)
+@app.get("/offline.html", response_class=HTMLResponse)
+async def offline_page_endpoint(request: Request):
+    off_file = config.BASE_DIR / "static" / "offline.html"
+    if off_file.exists():
+        return FileResponse(off_file, headers={"Cache-Control": "no-cache"})
+    return HTMLResponse("<h1>Server is Offline</h1>", status_code=503)
 
 
 @app.get("/styles.css")
 async def fun_subdomain_styles(request: Request):
     host_hdr = (request.headers.get("host") or "").lower()
     if host_hdr.startswith("fun."):
-        f = config.BASE_DIR / "static" / "fun" / "styles.css"
+        f = config.BASE_DIR / "fun" / "styles.css"
         if f.exists():
             return FileResponse(f, media_type="text/css")
     return Response(status_code=404)
@@ -848,7 +897,7 @@ async def fun_subdomain_styles(request: Request):
 async def fun_subdomain_chunks(chunk_file: str, request: Request):
     host_hdr = (request.headers.get("host") or "").lower()
     if host_hdr.startswith("fun."):
-        f = config.BASE_DIR / "static" / "fun" / chunk_file
+        f = config.BASE_DIR / "fun" / chunk_file
         if f.exists():
             return FileResponse(f, media_type="application/javascript")
     return Response(status_code=404)
@@ -858,8 +907,7 @@ async def fun_subdomain_chunks(chunk_file: str, request: Request):
 @app.get("/space/api/messages")
 async def get_space_messages():
     mf = config.BASE_DIR / "fun" / "space" / "messages.json"
-    if not mf.exists():
-        mf = config.BASE_DIR / "static" / "fun" / "space" / "messages.json"
+    mf.parent.mkdir(parents=True, exist_ok=True)
     msgs = []
     if mf.exists():
         try:
@@ -883,8 +931,7 @@ async def post_space_message(request: Request):
     import html as html_lib
     safe_text = html_lib.escape(text)
     mf = config.BASE_DIR / "fun" / "space" / "messages.json"
-    if not mf.parent.exists():
-        mf = config.BASE_DIR / "static" / "fun" / "space" / "messages.json"
+    mf.parent.mkdir(parents=True, exist_ok=True)
     msgs = []
     if mf.exists():
         try:
@@ -921,10 +968,14 @@ async def post_space_message(request: Request):
     try:
         with open(mf, "w", encoding="utf-8") as f:
             json.dump(msgs, f, indent=2)
-        mf_static = config.BASE_DIR / "static" / "fun" / "space" / "messages.json"
-        if mf_static != mf and mf_static.parent.exists():
-            with open(mf_static, "w", encoding="utf-8") as f:
-                json.dump(msgs, f, indent=2)
+    except Exception:
+        pass
+    try:
+        await manager.broadcast({
+            "type": "space_message",
+            "message": new_msg,
+            "public_message": new_msg
+        })
     except Exception:
         pass
     return JSONResponse({"status": "ok", "message": new_msg})
@@ -939,6 +990,9 @@ async def get_admin_space_messages():
 @app.post("/api/space/messages/delete")
 @app.delete("/api/space/messages/{msg_id}")
 async def delete_space_message(request: Request, msg_id: Optional[str] = None):
+    client_ip = get_client_ip(request)
+    if not is_host_client(client_ip, request.cookies, request=request):
+        raise HTTPException(status_code=403, detail="Access restricted to host admin")
     try:
         payload = await request.json()
     except Exception:
@@ -947,8 +1001,7 @@ async def delete_space_message(request: Request, msg_id: Optional[str] = None):
     delete_all = payload.get("all", False)
 
     mf = config.BASE_DIR / "fun" / "space" / "messages.json"
-    if not mf.parent.exists():
-        mf = config.BASE_DIR / "static" / "fun" / "space" / "messages.json"
+    mf.parent.mkdir(parents=True, exist_ok=True)
     msgs = []
     if mf.exists():
         try:
@@ -965,10 +1018,16 @@ async def delete_space_message(request: Request, msg_id: Optional[str] = None):
     try:
         with open(mf, "w", encoding="utf-8") as f:
             json.dump(msgs, f, indent=2)
-        mf_static = config.BASE_DIR / "static" / "fun" / "space" / "messages.json"
-        if mf_static != mf and mf_static.parent.exists():
-            with open(mf_static, "w", encoding="utf-8") as f:
-                json.dump(msgs, f, indent=2)
+    except Exception:
+        pass
+
+    try:
+        await manager.broadcast({
+            "type": "space_delete",
+            "id": target_id,
+            "delete_all": delete_all,
+            "public_message": {"id": target_id, "delete_all": delete_all}
+        })
     except Exception:
         pass
 
@@ -1237,32 +1296,63 @@ async def api_messages(request: Request, room_id: str = "main", limit: int = 150
     else:
         safe_limit = min(max(int(limit), 1), 200)
 
-    if clean_room not in database.PUBLIC_ROOMS and not is_host:
-        if not database.is_user_in_room(clean_room, public_id, is_host):
-            extra_rooms_raw = request.query_params.get("rooms") or request.headers.get("x-user-rooms") or ""
-            user_has_room = False
-            if extra_rooms_raw:
-                passed_ids = [r.strip() for r in extra_rooms_raw.split(",") if r.strip()]
-                if clean_room in passed_ids:
-                    user_has_room = True
+    if clean_room not in database.PUBLIC_ROOMS:
+        dev_token = get_device_token(request)
+        is_auth = database.is_device_authorized_for_room(clean_room, dev_token, is_host)
+        if not is_auth:
+            # Migration check: if legitimate user's current public_id is already in room_members in DB
+            if database.is_user_in_room(clean_room, public_id, is_host=False) and dev_token:
+                database.authorize_device_for_room(clean_room, dev_token)
+                is_auth = True
 
-            conn = database.get_db_connection()
-            cur = conn.cursor()
-            cur.execute("SELECT room_id, is_active, expires_at FROM rooms WHERE room_id = ?", (clean_room,))
-            r_check = cur.fetchone()
-            conn.close()
+        if not is_auth:
+            raise HTTPException(status_code=403, detail="Not authorized to access this private room")
 
-            now_iso = datetime.utcnow().isoformat()
-            r_dict = dict(r_check) if r_check else {}
-            is_valid_room = bool(r_dict and r_dict.get("is_active") == 1 and (not r_dict.get("expires_at") or r_dict["expires_at"] > now_iso))
-
-            if is_valid_room and user_has_room:
-                database.add_user_to_room(clean_room, public_id, animal["handle"], animal["avatar_url"])
-            else:
-                raise HTTPException(status_code=403, detail="Not a participant in this room")
+        # Sync active identity into room_members
+        database.add_user_to_room(clean_room, public_id, animal["handle"], animal["avatar_url"])
     college_info, _ = get_request_college(request)
     messages = database.get_messages(room_id=clean_room, limit=safe_limit, is_host=is_host, college_id=college_info["id"])
-    return {"status": "ok", "room_id": clean_room, "messages": messages, "is_host": is_host, "college": college_info}
+    return {
+        "status": "ok",
+        "room_id": clean_room,
+        "messages": messages,
+        "is_host": is_host,
+        "college": college_info,
+        "my_identity": {
+            "anon_name": animal["handle"],
+            "animal_name": animal["name"],
+            "sci_name": animal.get("sci_name", ""),
+            "avatar_url": animal["avatar_url"],
+            "public_id": public_id,
+            "is_vip": is_vip,
+            "is_reserved": bool(prem),
+            "premium_features": features
+        }
+    }
+
+@app.get("/api/my_identity")
+@app.get("/api/me")
+async def api_my_identity(request: Request):
+    client_ip = get_client_ip(request)
+    is_host = is_host_client(client_ip, request.cookies, request=request)
+    public_id, animal, is_vip, features, prem = resolve_client_identity(request)
+    college_info, _ = get_request_college(request)
+    ip_wallet = database.get_ip_wallet(client_ip)
+
+    return {
+        "status": "ok",
+        "anon_name": animal["handle"],
+        "animal_name": animal["name"],
+        "sci_name": animal.get("sci_name", ""),
+        "avatar_url": animal["avatar_url"],
+        "public_id": public_id,
+        "is_host": is_host,
+        "is_vip": is_vip,
+        "is_reserved": bool(prem),
+        "premium_features": features,
+        "wallet_address": ip_wallet or "",
+        "college": college_info
+    }
 
 @app.get("/api/rooms")
 async def api_rooms(request: Request):
@@ -1271,23 +1361,29 @@ async def api_rooms(request: Request):
     public_id, animal, is_vip, features, prem = resolve_client_identity(request)
     college_info, _ = get_request_college(request)
 
-    # Auto-enroll user in their saved rooms so refresh with new identity preserves private & public groups
-    extra_rooms_raw = request.query_params.get("rooms") or request.headers.get("x-user-rooms") or ""
-    if extra_rooms_raw:
-        room_ids = [r.strip() for r in extra_rooms_raw.split(",") if r.strip() and r.strip() != "main" and r.strip() not in database.PUBLIC_ROOMS]
-        now_iso = datetime.utcnow().isoformat()
-        conn = database.get_db_connection()
-        cur = conn.cursor()
-        for r_id in room_ids:
-            cur.execute("SELECT room_id, is_active, expires_at FROM rooms WHERE room_id = ?", (r_id,))
-            r_check = cur.fetchone()
-            r_dict = dict(r_check) if r_check else {}
-            if r_dict and r_dict.get("is_active") == 1 and (not r_dict.get("expires_at") or r_dict["expires_at"] > now_iso):
-                database.add_user_to_room(r_id, public_id, animal["handle"], animal["avatar_url"])
-        conn.close()
+    # Sync user's rotated identity for rooms they are legitimately authorized for
+    dev_token = get_device_token(request)
+    if dev_token:
+        auth_rooms = database.get_authorized_rooms_for_device(dev_token)
+        for r_id in auth_rooms:
+            database.add_user_to_room(r_id, public_id, animal["handle"], animal["avatar_url"])
 
     rooms = database.get_user_rooms(public_id, is_host=is_host, college_id=college_info["id"])
-    return {"status": "ok", "rooms": rooms, "college": college_info}
+    return {
+        "status": "ok",
+        "rooms": rooms,
+        "college": college_info,
+        "my_identity": {
+            "anon_name": animal["handle"],
+            "animal_name": animal["name"],
+            "sci_name": animal.get("sci_name", ""),
+            "avatar_url": animal["avatar_url"],
+            "public_id": public_id,
+            "is_vip": is_vip,
+            "is_reserved": bool(prem),
+            "premium_features": features
+        }
+    }
 
 @app.post("/api/rooms/join")
 async def api_join_room(request: Request):
@@ -1325,6 +1421,18 @@ async def api_join_room(request: Request):
             "message": "This group has expired. Redirecting to Public Board."
         }
 
+    # For private rooms (is_public == 0 or premium or DM), verify authorization
+    is_room_public = bool(r_dict.get("is_public") == 1 and not is_prem)
+    if not is_room_public:
+        dev_token = get_device_token(request)
+        is_auth = database.is_device_authorized_for_room(target_room_id, dev_token, is_host)
+        if not is_auth:
+            if database.is_user_in_room(target_room_id, public_id, is_host=False) and dev_token:
+                database.authorize_device_for_room(target_room_id, dev_token)
+                is_auth = True
+        if not is_auth:
+            raise HTTPException(status_code=403, detail="Not authorized to join this private room")
+
     database.add_user_to_room(target_room_id, public_id, animal["handle"], animal["avatar_url"])
     members = database.get_room_members(target_room_id)
     return {"status": "ok", "room_id": target_room_id, "members": members}
@@ -1350,6 +1458,9 @@ async def api_create_room(request: Request):
         {"public_id": public_id, "anon_name": animal["handle"], "anon_avatar": animal["avatar_url"]}
     ]
     room_data = database.create_normal_group(room_id, group_name, public_id, members, college_info["id"], is_public=is_public)
+    dev_token = get_device_token(request)
+    if dev_token:
+        database.authorize_device_for_room(room_id, dev_token)
     group_desc = "personal group (hidden from group list)" if is_personal else "public group"
     sys_msg = database.insert_message(
         session_id="system",
@@ -1790,19 +1901,13 @@ async def resolve_media_endpoint(request: Request):
 
 @app.get("/api/qrcode")
 async def generate_qr(request: Request, custom_url: Optional[str] = None):
-    client_ip = get_client_ip(request)
-    is_host = is_host_client(client_ip, request.cookies, request=request)
     url = custom_url
     if not url:
         public_url = tunnel.get_public_url()
         if public_url:
             url = public_url.rstrip("/") + "/"
-        elif is_host:
-            lan_ip = network_intel.get_lan_ip()
-            port = config.PORT
-            url = f"http://{lan_ip}:{port}/"
         else:
-            url = str(request.base_url)
+            url = "https://afterclass.bond/"
 
     if qrcode:
         qr = qrcode.QRCode(version=1, box_size=8, border=2)
@@ -1844,16 +1949,12 @@ async def leave_all_rooms(request: Request):
 
 @app.get("/api/share_info")
 async def get_share_info(request: Request):
-    client_ip = get_client_ip(request)
-    is_host = is_host_client(client_ip, request.cookies, request=request)
-    public_url = tunnel.get_public_url()
-    lan_ip = network_intel.get_lan_ip() if is_host else ""
-    lan_url = f"http://{lan_ip}:{config.PORT}/" if (is_host and lan_ip) else None
+    public_url = tunnel.get_public_url() or "https://afterclass.bond"
     return {
         "status": "ok",
         "public_url": public_url,
-        "lan_url": lan_url,
-        "active_url": public_url if public_url else (lan_url or "")
+        "lan_url": None,
+        "active_url": public_url
     }
 
 @app.post("/api/admin/login")
@@ -3056,6 +3157,15 @@ async def admin_osint_scan(request: Request, target: str, force: bool = False, a
     )
     return result
 
+@app.get("/api/admin/osint/targets")
+@app.get("/api/host/osint/targets")
+async def admin_osint_targets(request: Request, search: Optional[str] = None, limit: int = 1000, offset: int = 0):
+    client_ip = get_client_ip(request)
+    if not is_host_client(client_ip, request.cookies, request=request):
+        raise HTTPException(status_code=403, detail="Access restricted to host admin")
+    data = await asyncio.to_thread(database.get_all_unique_visitors, search, limit, offset)
+    return data
+
 @app.get("/api/admin/osint/recent")
 @app.get("/api/host/osint/recent")
 async def admin_osint_recent_scans(request: Request):
@@ -3063,7 +3173,7 @@ async def admin_osint_recent_scans(request: Request):
     if not is_host_client(client_ip, request.cookies, request=request):
         raise HTTPException(status_code=403, detail="Access restricted to host admin")
     scans = await asyncio.to_thread(database.get_recent_osint_scans, 15)
-    return {"status": "ok", "scans": scans}
+    return {"status": "ok", "scans": scans or [], "recent_scans": scans or []}
 
 @app.post("/api/admin/osint/action")
 @app.post("/api/host/osint/action")
@@ -4114,7 +4224,7 @@ async def submit_feedback(request: Request):
     return {
         "status": "ok",
         "feedback_id": fid,
-        "message": "Thank you! Your feedback has been anonymously submitted to the Mtisep administration."
+        "message": "Thank you! Your feedback has been anonymously submitted to the Sep administration."
     }
 
 @app.get("/api/admin/analytics/feedback")
@@ -4895,19 +5005,11 @@ async def websocket_endpoint(websocket: WebSocket):
                     if any(orig_host == sfx or orig_host.endswith("." + sfx) for sfx in allowed_suffixes):
                         allowed = True
 
-            # 7. LAN IP and private network addresses (RFC 1918 / CGNAT / local subnets)
-            if not allowed:
-                try:
-                    lan_ip = network_intel.get_lan_ip()
-                    if lan_ip and orig_host == lan_ip:
-                        allowed = True
-                except Exception:
-                    pass
-
+            # 7. Local loopback addresses
             if not allowed:
                 try:
                     ip_obj = ipaddress.ip_address(orig_host)
-                    if ip_obj.is_private or ip_obj.is_loopback:
+                    if ip_obj.is_loopback:
                         allowed = True
                 except ValueError:
                     pass
@@ -4988,7 +5090,7 @@ async def websocket_endpoint(websocket: WebSocket):
             session_id = uuid.uuid4().hex[:12]
 
         # Check active premium reservation and identity
-        req_pid = websocket.query_params.get("public_id") or websocket.headers.get("x-anon-public-id") or websocket.cookies.get("anon_pid") or ""
+        req_pid = websocket.query_params.get("public_id") or websocket.headers.get("x-anon-public-id") or ""
         req_wallet = websocket.query_params.get("wallet_address") or websocket.headers.get("x-anon-wallet") or websocket.cookies.get("anon_wallet") or ""
 
         public_id, animal, is_vip, premium_features, prem = resolve_client_identity(
@@ -5009,9 +5111,8 @@ async def websocket_endpoint(websocket: WebSocket):
         asyncio.create_task(background_record_ip(client_ip, websocket.headers.get("user-agent", "")))
 
         ws_college_info, _ = get_request_college(websocket)
-        college_id = ws_college_info["id"]
-
-        await manager.connect(websocket, client_ip, session_id, public_id, animal["handle"], animal["avatar_url"], animal.get("sci_name", ""), is_host, websocket.headers.get("user-agent", ""), is_vip=is_vip, college_id=college_id)
+        ws_dev_token = websocket.cookies.get("anon_auth_token") or websocket.headers.get("x-device-token") or ""
+        await manager.connect(websocket, client_ip, session_id, public_id, animal["handle"], animal["avatar_url"], animal.get("sci_name", ""), is_host, websocket.headers.get("user-agent", ""), is_vip=is_vip, college_id=college_id, device_token=ws_dev_token)
     except Exception:
         manager.release_handshake(client_ip)
         raise
@@ -5770,7 +5871,7 @@ async def websocket_endpoint(websocket: WebSocket):
                     await websocket.send_text(json.dumps({
                         "type": "find_someone_result",
                         "success": False,
-                        "message": "No other users are currently online right now. Invite a friend to connect to this Wi-Fi network!"
+                        "message": "No other users are currently online right now. Invite a friend to visit the website!"
                     }))
                     continue
 
@@ -6034,7 +6135,7 @@ async def internal_ws_connect(request: Request):
     elif client_ip in ("127.0.0.1", "::1") and not headers.get("cf-ray") and not headers.get("cf-connecting-ip"):
         is_host = True
 
-    req_pid = data.get("public_id") or headers.get("x-anon-public-id") or cookies.get("anon_pid") or ""
+    req_pid = data.get("public_id") or headers.get("x-anon-public-id") or ""
     req_wallet = data.get("wallet_address") or headers.get("x-anon-wallet") or cookies.get("anon_wallet") or ""
 
     public_id, animal, is_vip, premium_features, prem = resolve_client_identity(
@@ -6094,10 +6195,22 @@ async def internal_ws_connect(request: Request):
     except Exception:
         pass
 
+    device_token = data.get("device_token") or cookies.get("anon_auth_token") or headers.get("x-device-token") or ""
+    if not device_token or len(str(device_token)) < 20 or not re.match(r'^[a-zA-Z0-9_-]+$', str(device_token)):
+        device_token = secrets.token_urlsafe(32)
+
+    authorized_rooms = []
+    if device_token:
+        authorized_rooms = await asyncio.to_thread(database.get_authorized_rooms_for_device, device_token)
+        for r_id in authorized_rooms:
+            await asyncio.to_thread(database.add_user_to_room, r_id, public_id, animal["handle"], animal["avatar_url"])
+
     return {
         "status": "ok",
         "session_id": session_id,
         "public_id": public_id,
+        "device_token": device_token,
+        "authorized_rooms": authorized_rooms,
         "college_id": active_college["id"],
         "is_host": is_host,
         "is_vip": is_vip,
@@ -6117,6 +6230,27 @@ async def internal_ws_connect(request: Request):
             "premium_features": premium_features
         }
     }
+
+
+@app.post("/internal/ws_verify_room_auth")
+async def internal_ws_verify_room_auth(request: Request):
+    _verify_internal_client(request)
+    data = await request.json()
+    room_id = (data.get("room_id") or "").strip()
+    device_token = (data.get("device_token") or "").strip()
+    is_host = bool(data.get("is_host"))
+    public_id = (data.get("public_id") or "").strip()
+
+    if not room_id or room_id == "main" or room_id in database.PUBLIC_ROOMS:
+        return {"authorized": True}
+
+    is_auth = await asyncio.to_thread(database.is_device_authorized_for_room, room_id, device_token, is_host)
+    if not is_auth and public_id and device_token:
+        if await asyncio.to_thread(database.is_user_in_room, room_id, public_id, is_host=False):
+            await asyncio.to_thread(database.authorize_device_for_room, room_id, device_token)
+            is_auth = True
+
+    return {"authorized": is_auth}
 
 
 @app.post("/internal/ws_disconnect")
@@ -6166,9 +6300,9 @@ async def internal_ws_post(request: Request):
     is_vip = bool(data.get("is_vip"))
     user_agent = data.get("user_agent") or ""
     college_id = data.get("college_id") or "mtisep"
-    payload = data.get("payload") or {}
+    payload = data.get("payload") or data
 
-    content = (payload.get("content") or "").strip()
+    content = (payload.get("content") or payload.get("text") or data.get("text") or "").strip()
     if len(content) > config.MAX_MESSAGE_LENGTH:
         content = content[:config.MAX_MESSAGE_LENGTH]
     image_path = payload.get("image_path")
@@ -6176,7 +6310,7 @@ async def internal_ws_post(request: Request):
     image_name = payload.get("image_name")
     image_size = payload.get("image_size")
     image_dims = payload.get("image_dims")
-    room_id = payload.get("room_id", "main")
+    room_id = payload.get("room_id") or data.get("room_id") or "main"
     clean_room = re.sub(r'[^a-zA-Z0-9_-]', '', str(room_id))[:32] or "main"
 
     reply_to = payload.get("reply_to")
@@ -6188,6 +6322,17 @@ async def internal_ws_post(request: Request):
 
     if not content and not image_path:
         return {"status": "empty"}
+
+    device_token = (data.get("device_token") or "").strip()
+    if clean_room not in database.PUBLIC_ROOMS and clean_room != "main":
+        is_auth = await asyncio.to_thread(database.is_device_authorized_for_room, clean_room, device_token, is_host)
+        if not is_auth:
+            if device_token and await asyncio.to_thread(database.is_user_in_room, clean_room, public_id, is_host=False):
+                await asyncio.to_thread(database.authorize_device_for_room, clean_room, device_token)
+                is_auth = True
+        if not is_auth:
+            return JSONResponse(status_code=403, content={"status": "forbidden", "message": "Not authorized to send messages to this private room"})
+        await asyncio.to_thread(database.add_user_to_room, clean_room, public_id, anon_name, anon_avatar)
 
     msg_wallet = payload.get("wallet_address") or None
     effective_is_vip = is_vip or bool(payload.get("is_vip"))
@@ -6265,11 +6410,15 @@ async def internal_ws_react(request: Request):
 async def internal_ws_private(request: Request):
     _verify_internal_client(request)
     data = await request.json()
-    public_id = data.get("public_id")
+    session_id = (data.get("session_id") or "").strip()
     client_ip = data.get("ip") or "127.0.0.1"
+    public_id = (data.get("public_id") or "").strip()
+    if not public_id and session_id:
+        public_id = generate_public_id(client_ip, session_id)
     college_id = data.get("college_id") or "mtisep"
-    payload = data.get("payload") or {}
-    action = payload.get("action")
+    device_token = (data.get("device_token") or "").strip()
+    payload = data.get("payload") or data
+    action = payload.get("action") or data.get("action")
 
     if action == "request_private_chat":
         target_public_id = payload.get("target_public_id")
@@ -6287,6 +6436,7 @@ async def internal_ws_private(request: Request):
             "from_id": public_id,
             "from_name": payload.get("from_name") or sender_animal["handle"],
             "from_avatar": payload.get("from_avatar") or sender_animal["avatar_url"],
+            "from_device_token": device_token,
             "to_id": target_public_id,
             "room_id": payload.get("room_id"),
             "is_group": bool(payload.get("room_id")),
@@ -6337,7 +6487,7 @@ async def internal_ws_private(request: Request):
                 "self_event": {
                     "type": "find_someone_result",
                     "success": False,
-                    "message": "No other users are currently online right now. Invite a friend to connect to this Wi-Fi network!"
+                    "message": "No other users are currently online right now. Invite a friend to visit the website!"
                 }
             }
 
@@ -6353,6 +6503,7 @@ async def internal_ws_private(request: Request):
             "from_id": public_id,
             "from_name": payload.get("from_name") or sender_animal["handle"],
             "from_avatar": payload.get("from_avatar") or sender_animal["avatar_url"],
+            "from_device_token": device_token,
             "to_id": target_public_id,
             "room_id": None,
             "is_group": False,
@@ -6397,6 +6548,7 @@ async def internal_ws_private(request: Request):
         sender_id = invite["from_id"]
         sender_name = invite["from_name"]
         sender_avatar = invite["from_avatar"]
+        sender_device_token = invite.get("from_device_token")
 
         if not accepted:
             return {
@@ -6413,6 +6565,8 @@ async def internal_ws_private(request: Request):
         if invite.get("room_id"):
             # Joining existing private group
             target_room_id = invite["room_id"]
+            if device_token:
+                await asyncio.to_thread(database.authorize_device_for_room, target_room_id, device_token)
             await asyncio.to_thread(database.add_user_to_room, target_room_id, public_id, receiver_animal["handle"], receiver_animal["avatar_url"])
 
             sys_msg = await asyncio.to_thread(database.insert_message,
@@ -6482,6 +6636,12 @@ async def internal_ws_private(request: Request):
             room_data["is_group"] = False
             room_data["is_public"] = False
 
+            # Authorize persistent device tokens for BOTH participants
+            if sender_device_token:
+                await asyncio.to_thread(database.authorize_device_for_room, room_id, sender_device_token)
+            if device_token:
+                await asyncio.to_thread(database.authorize_device_for_room, room_id, device_token)
+
             sys_msg = await asyncio.to_thread(database.insert_message,
                 session_id="system",
                 public_id="system",
@@ -6518,15 +6678,18 @@ async def internal_ws_private(request: Request):
 async def internal_ws_room(request: Request):
     _verify_internal_client(request)
     data = await request.json()
-    session_id = data.get("session_id")
-    public_id = data.get("public_id")
+    session_id = (data.get("session_id") or "").strip()
     client_ip = data.get("ip") or "127.0.0.1"
+    public_id = (data.get("public_id") or "").strip()
+    if not public_id and session_id:
+        public_id = generate_public_id(client_ip, session_id)
     anon_name = data.get("anon_name") or "Anonymous"
     anon_avatar = data.get("avatar_url") or ""
     is_host = bool(data.get("is_host"))
     college_id = data.get("college_id") or "mtisep"
-    payload = data.get("payload") or {}
-    action = payload.get("action")
+    device_token = (data.get("device_token") or "").strip()
+    payload = data.get("payload") or data
+    action = payload.get("action") or data.get("action")
 
     if action == "create_group":
         group_name = (payload.get("name") or payload.get("group_name") or "").strip()
@@ -6544,6 +6707,8 @@ async def internal_ws_room(request: Request):
             {"public_id": public_id, "anon_name": anon_name, "anon_avatar": anon_avatar}
         ]
         room_data = await asyncio.to_thread(database.create_normal_group, room_id, group_name, public_id, members, college_id, is_public=is_public)
+        if device_token:
+            await asyncio.to_thread(database.authorize_device_for_room, room_id, device_token)
 
         group_desc = "personal group (hidden from group list)" if is_personal else "public group"
         sys_msg = await asyncio.to_thread(
@@ -6588,6 +6753,8 @@ async def internal_ws_room(request: Request):
             {"public_id": public_id, "anon_name": anon_name, "anon_avatar": anon_avatar}
         ]
         room_data = await asyncio.to_thread(database.create_premium_group, room_id, group_name, "admin", members, college_id)
+        if device_token:
+            await asyncio.to_thread(database.authorize_device_for_room, room_id, device_token)
 
         sys_msg = await asyncio.to_thread(
             database.insert_message,
@@ -6657,6 +6824,20 @@ async def internal_ws_room(request: Request):
                 }
             }
 
+        # Verify authorization for private groups
+        is_room_public = bool(r_dict.get("is_public") == 1 and not is_prem)
+        if not is_room_public:
+            is_auth = await asyncio.to_thread(database.is_device_authorized_for_room, target_room_id, device_token, is_host)
+            if not is_auth:
+                if device_token and await asyncio.to_thread(database.is_user_in_room, target_room_id, public_id, is_host=False):
+                    await asyncio.to_thread(database.authorize_device_for_room, target_room_id, device_token)
+                    is_auth = True
+            if not is_auth:
+                return {
+                    "status": "forbidden",
+                    "self_event": {"type": "error", "message": "Not authorized to join this private room."}
+                }
+
         await asyncio.to_thread(database.add_user_to_room, target_room_id, public_id, anon_name, anon_avatar)
 
         room_data = dict(r_row)
@@ -6702,6 +6883,9 @@ async def internal_ws_room(request: Request):
         target_room_id = payload.get("room_id")
         if not target_room_id or target_room_id == "main" or target_room_id in database.PUBLIC_ROOMS:
             return {"status": "error"}
+
+        if device_token:
+            await asyncio.to_thread(database.revoke_device_authorization, target_room_id, device_token)
 
         if target_room_id.startswith("dm_"):
             existing_members = await asyncio.to_thread(database.get_room_members, target_room_id)
@@ -6775,6 +6959,18 @@ async def internal_ws_room(request: Request):
         if not target_room_id or not target_public_id:
             return {"status": "error"}
 
+        if not is_host:
+            is_caller_auth = await asyncio.to_thread(database.is_device_authorized_for_room, target_room_id, device_token, is_host)
+            if not is_caller_auth:
+                if device_token and await asyncio.to_thread(database.is_user_in_room, target_room_id, public_id, is_host):
+                    await asyncio.to_thread(database.authorize_device_for_room, target_room_id, device_token)
+                    is_caller_auth = True
+            if not is_caller_auth:
+                return {
+                    "status": "error",
+                    "self_event": {"type": "error", "message": "You must be a member of this room to invite others."}
+                }
+
         is_already = await asyncio.to_thread(database.is_user_in_room, target_room_id, target_public_id, False)
         if is_already:
             return {
@@ -6802,6 +6998,7 @@ async def internal_ws_room(request: Request):
                 "from_id": public_id,
                 "from_name": anon_name,
                 "from_avatar": anon_avatar,
+                "from_device_token": device_token,
                 "to_id": target_public_id,
                 "room_id": target_room_id,
                 "is_group": True,

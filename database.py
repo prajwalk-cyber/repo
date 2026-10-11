@@ -260,6 +260,17 @@ def init_db():
     cur.execute("CREATE INDEX IF NOT EXISTS idx_room_members_public_id ON room_members(public_id);")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_room_members_room_id ON room_members(room_id);")
 
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS room_authorizations (
+        room_id TEXT NOT NULL,
+        device_token TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (room_id, device_token)
+    );
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_room_auth_device ON room_authorizations(device_token);")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_room_auth_room ON room_authorizations(room_id);")
+
     cur.execute("PRAGMA table_info(identities)")
     cols_i = [row["name"] for row in cur.fetchall()]
     if "is_muted" not in cols_i:
@@ -1073,6 +1084,7 @@ def cleanup_expired_rooms(force: bool = False) -> List[str]:
     expired_ids = [r["room_id"] for r in rows]
     for r_id in expired_ids:
         cur.execute("DELETE FROM room_members WHERE room_id = ?", (r_id,))
+        cur.execute("DELETE FROM room_authorizations WHERE room_id = ?", (r_id,))
         cur.execute("DELETE FROM messages WHERE room_id = ?", (r_id,))
         cur.execute("DELETE FROM rooms WHERE room_id = ?", (r_id,))
     if expired_ids:
@@ -1313,7 +1325,7 @@ PUBLIC_ROOMS = {
 }
 
 def is_user_in_room(room_id: str, public_id: str, is_host: bool = False) -> bool:
-    if not room_id or room_id == "main" or room_id in PUBLIC_ROOMS or is_host:
+    if not room_id or room_id == "main" or room_id in PUBLIC_ROOMS:
         return True
     conn = get_db_connection()
     cur = conn.cursor()
@@ -1334,6 +1346,90 @@ def is_user_in_room(room_id: str, public_id: str, is_host: bool = False) -> bool
     conn.close()
     return bool(row)
 
+def authorize_device_for_room(room_id: str, device_token: str) -> bool:
+    if not room_id or not device_token:
+        return False
+    now = datetime.utcnow().isoformat()
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            INSERT OR IGNORE INTO room_authorizations (room_id, device_token, created_at)
+            VALUES (?, ?, ?)
+        """, (room_id, device_token, now))
+        conn.commit()
+        return True
+    except Exception:
+        return False
+    finally:
+        conn.close()
+
+def is_device_authorized_for_room(room_id: str, device_token: str, is_host: bool = False) -> bool:
+    if not room_id or room_id == "main" or room_id in PUBLIC_ROOMS:
+        return True
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT is_public, is_premium, is_active, expires_at FROM rooms WHERE room_id = ?", (room_id,))
+        r_row = cur.fetchone()
+        if not r_row:
+            return False
+        if r_row["is_active"] == 0:
+            return False
+        now_iso = datetime.utcnow().isoformat()
+        if r_row["expires_at"] and r_row["expires_at"] <= now_iso:
+            return False
+        # Public groups are open to all
+        if r_row["is_public"] == 1 and (r_row["is_premium"] == 0 or is_host):
+            return True
+        if not device_token:
+            return False
+        cur.execute("SELECT 1 FROM room_authorizations WHERE room_id = ? AND device_token = ?", (room_id, device_token))
+        return bool(cur.fetchone())
+    finally:
+        conn.close()
+
+def get_authorized_rooms_for_device(device_token: str) -> List[str]:
+    if not device_token:
+        return []
+    now_iso = datetime.utcnow().isoformat()
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            SELECT ra.room_id FROM room_authorizations ra
+            JOIN rooms r ON ra.room_id = r.room_id
+            WHERE ra.device_token = ? AND r.is_active = 1
+              AND (r.expires_at IS NULL OR r.expires_at > ?)
+        """, (device_token, now_iso))
+        return [row["room_id"] for row in cur.fetchall()]
+    finally:
+        conn.close()
+
+def revoke_device_authorization(room_id: str, device_token: str) -> bool:
+    if not room_id or not device_token:
+        return False
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("DELETE FROM room_authorizations WHERE room_id = ? AND device_token = ?", (room_id, device_token))
+        conn.commit()
+        return True
+    finally:
+        conn.close()
+
+def delete_room_authorizations(room_id: str) -> bool:
+    if not room_id:
+        return False
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("DELETE FROM room_authorizations WHERE room_id = ?", (room_id,))
+        conn.commit()
+        return True
+    finally:
+        conn.close()
+
 def get_user_rooms(public_id: str, is_host: bool = False, college_id: str = "mtisep") -> List[Dict[str, Any]]:
     # Purge any expired normal groups first
     cleanup_expired_rooms()
@@ -1342,13 +1438,14 @@ def get_user_rooms(public_id: str, is_host: bool = False, college_id: str = "mti
     cur = conn.cursor()
     now_iso = datetime.utcnow().isoformat()
     if is_host:
-        # Admin / Host sees all active rooms (both normal groups and all premium groups)
+        # Admin / Host sees public normal groups, all premium groups, and private rooms they belong to
         cur.execute("""
             SELECT r.* FROM rooms r 
             WHERE r.is_active = 1 
               AND (r.college_id = ? OR r.college_id IS NULL OR r.college_id = '' OR ? = 'mtisep')
+              AND (COALESCE(r.is_public, 0) = 1 OR COALESCE(r.is_premium, 0) = 1 OR r.room_id IN (SELECT room_id FROM room_members WHERE public_id = ?))
             ORDER BY r.created_at DESC
-        """, (college_id, college_id))
+        """, (college_id, college_id, public_id))
     else:
         # Normal users see:
         # 1. All active PUBLIC normal groups (is_public = 1 AND is_premium = 0)
@@ -1412,6 +1509,7 @@ def delete_room(room_id: str) -> bool:
     conn = get_db_connection()
     cur = conn.cursor()
     cur.execute("DELETE FROM room_members WHERE room_id = ?", (room_id,))
+    cur.execute("DELETE FROM room_authorizations WHERE room_id = ?", (room_id,))
     cur.execute("DELETE FROM messages WHERE room_id = ?", (room_id,))
     cur.execute("DELETE FROM rooms WHERE room_id = ?", (room_id,))
     conn.commit()
@@ -3329,6 +3427,251 @@ def get_recent_osint_scans(limit: int = 15) -> List[Dict[str, Any]]:
         except Exception:
             d["threat_tags"] = []
         res.append(d)
+    return res
+
+
+def get_all_unique_visitors(search: Optional[str] = None, limit: int = 1000, offset: int = 0) -> Dict[str, Any]:
+    """Retrieve all unique IP addresses that have visited or will visit the platform,
+    combining traffic metrics, sessions, geo data, and threat intel.
+    """
+    import animal_avatars
+    import network_intel
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+
+    now = datetime.utcnow()
+    t_24h = (now - timedelta(hours=24)).isoformat()
+    t_5m = (now - timedelta(minutes=5)).isoformat()
+
+    # 1. High-level KPI aggregations
+    try:
+        cur.execute("""
+            SELECT COUNT(DISTINCT ip) as total FROM (
+                SELECT ip FROM traffic_metrics WHERE ip != ''
+                UNION
+                SELECT ip FROM user_sessions_log WHERE ip != ''
+            )
+        """)
+        row = cur.fetchone()
+        total_unique = row["total"] if row else 0
+    except Exception:
+        total_unique = 0
+
+    try:
+        cur.execute("""
+            SELECT COUNT(DISTINCT ip) as active_now
+            FROM user_sessions_log
+            WHERE (is_active = 1 OR ws_active = 1) AND last_seen_at >= ?
+        """, (t_5m,))
+        row = cur.fetchone()
+        active_now = row["active_now"] if row else 0
+    except Exception:
+        active_now = 0
+
+    try:
+        cur.execute("""
+            SELECT COUNT(DISTINCT ip) as visited_today
+            FROM traffic_metrics
+            WHERE timestamp >= ? AND ip != ''
+        """, (t_24h,))
+        row = cur.fetchone()
+        visited_today = row["visited_today"] if row else 0
+    except Exception:
+        visited_today = 0
+
+    try:
+        cur.execute("""
+            SELECT COUNT(DISTINCT country_code) as total_countries
+            FROM traffic_metrics
+            WHERE country_code != '' AND country_code != 'XX'
+        """)
+        row = cur.fetchone()
+        total_countries = row["total_countries"] if row else 0
+    except Exception:
+        total_countries = 0
+
+    try:
+        cur.execute("SELECT COUNT(*) as total_requests FROM traffic_metrics")
+        row = cur.fetchone()
+        total_requests = row["total_requests"] if row else 0
+    except Exception:
+        total_requests = 0
+
+    # 2. Main aggregation of all unique visitor IPs
+    search_clause = ""
+    params = []
+    if search and search.strip():
+        s = f"%{search.strip().lower()}%"
+        search_clause = """
+            HAVING (
+                LOWER(COALESCE(t.ip, s.ip)) LIKE ? 
+                OR LOWER(COALESCE(s.public_id, '')) LIKE ?
+                OR LOWER(COALESCE(t.country, s.country, c.country, '')) LIKE ?
+                OR LOWER(COALESCE(t.city, s.city, c.city, '')) LIKE ?
+                OR LOWER(COALESCE(s.isp, c.isp, c.org, '')) LIKE ?
+            )
+        """
+        params = [s, s, s, s, s]
+
+    query = f"""
+        WITH all_ips AS (
+            SELECT 
+                ip, 
+                MIN(timestamp) as first_seen, 
+                MAX(timestamp) as last_seen, 
+                COUNT(*) as request_count,
+                MAX(country) as country, 
+                MAX(country_code) as country_code, 
+                MAX(city) as city, 
+                MAX(asn) as asn
+            FROM traffic_metrics
+            WHERE ip != ''
+            GROUP BY ip
+        ),
+        all_sessions AS (
+            SELECT 
+                ip, 
+                MIN(started_at) as s_first, 
+                MAX(last_seen_at) as s_last,
+                MAX(is_active) as is_active, 
+                MAX(ws_active) as ws_active,
+                MAX(public_id) as public_id, 
+                MAX(os) as os, 
+                MAX(browser) as browser,
+                MAX(device) as device, 
+                MAX(country) as country,
+                MAX(country_code) as country_code,
+                MAX(city) as city,
+                MAX(isp) as isp, 
+                SUM(message_count) as msg_count
+            FROM user_sessions_log
+            WHERE ip != ''
+            GROUP BY ip
+        )
+        SELECT 
+            COALESCE(t.ip, s.ip) as ip,
+            COALESCE(s.public_id, '') as public_id,
+            MIN(COALESCE(t.first_seen, s.s_first)) as first_seen,
+            MAX(COALESCE(t.last_seen, s.s_last)) as last_seen,
+            COALESCE(t.request_count, 1) as request_count,
+            COALESCE(s.msg_count, 0) as message_count,
+            COALESCE(s.is_active, 0) as is_active,
+            COALESCE(s.ws_active, 0) as ws_active,
+            COALESCE(NULLIF(t.country, 'Unknown'), NULLIF(s.country, 'Unknown'), NULLIF(c.country, 'Unknown'), 'Unknown') as country,
+            COALESCE(NULLIF(t.country_code, 'XX'), NULLIF(s.country_code, 'XX'), NULLIF(c.country_code, 'XX'), 'XX') as country_code,
+            COALESCE(NULLIF(t.city, ''), NULLIF(s.city, ''), NULLIF(c.city, ''), '') as city,
+            COALESCE(NULLIF(s.isp, ''), NULLIF(c.isp, ''), NULLIF(c.org, ''), '') as isp,
+            COALESCE(s.os, '') as os,
+            COALESCE(s.browser, '') as browser,
+            COALESCE(s.device, '') as device,
+            COALESCE(c.risk_score, 0) as risk_score,
+            COALESCE(c.risk_level, 'CLEAN') as risk_level,
+            COALESCE(c.flag_emoji, '') as flag_emoji,
+            (SELECT m.anon_name FROM messages m WHERE m.ip = COALESCE(t.ip, s.ip) ORDER BY m.id DESC LIMIT 1) as anon_name
+        FROM all_ips t
+        FULL OUTER JOIN all_sessions s ON t.ip = s.ip
+        LEFT JOIN ip_intel_cache c ON COALESCE(t.ip, s.ip) = c.ip
+        GROUP BY COALESCE(t.ip, s.ip)
+        {search_clause}
+        ORDER BY last_seen DESC
+        LIMIT ? OFFSET ?
+    """
+    params.extend([limit, offset])
+
+    try:
+        cur.execute(query, tuple(params))
+        rows = cur.fetchall()
+    except Exception as e:
+        print(f"[DB] Error querying unique visitor targets: {e}")
+        rows = []
+    finally:
+        conn.close()
+
+    targets = []
+    for r in rows:
+        d = dict(r)
+        ip = (d.get("ip") or "").strip()
+        last_seen = d.get("last_seen") or ""
+        is_live = bool((d.get("is_active") or d.get("ws_active")) and last_seen >= t_5m)
+
+        ip_info = network_intel.classify_ip(ip)
+
+        country = d.get("country") or "Unknown"
+        country_code = d.get("country_code") or "XX"
+        city = d.get("city") or ""
+        isp = d.get("isp") or ""
+        flag = d.get("flag_emoji") or ""
+
+        if ip.startswith("127.") or ip in ("::1", "localhost"):
+            country = "Localhost"
+            country_code = "LO"
+            city = "Host Laptop"
+            isp = "Loopback"
+            flag = "💻"
+        elif network_intel.is_private_ip(ip):
+            country = "Private Network"
+            country_code = "LAN"
+            city = "Internal LAN"
+            isp = "RFC 1918 Private"
+            flag = "🏠"
+        else:
+            if not flag or flag == "🌐":
+                flag = network_intel.country_code_to_flag(country_code)
+
+        pid = d.get("public_id") or ""
+        anon_name = d.get("anon_name")
+        avatar_url = None
+
+        if pid:
+            animal = animal_avatars.get_animal_for_public_id(pid)
+            if not anon_name:
+                anon_name = animal.get("handle")
+            avatar_url = animal.get("avatar_url")
+
+        if not anon_name:
+            if ip_info.get("is_loopback"):
+                anon_name = "Host Admin"
+            else:
+                anon_name = f"Visitor #{ip.split('.')[-1] if '.' in ip else ip[-4:]}"
+
+        if not avatar_url:
+            avatar_url = "/static/animals/snow_leopard.jpg"
+
+        targets.append({
+            "ip": ip,
+            "public_id": pid or "Anon",
+            "anon_name": anon_name,
+            "avatar_url": avatar_url,
+            "first_seen": d.get("first_seen") or "",
+            "last_seen": last_seen,
+            "request_count": d.get("request_count") or 1,
+            "message_count": d.get("message_count") or 0,
+            "is_online": is_live,
+            "country": country,
+            "country_code": country_code,
+            "flag_emoji": flag,
+            "city": city or "Unknown City",
+            "isp": isp or ip_info.get("scope", "Broadband"),
+            "scope": ip_info.get("scope_badge", "Public"),
+            "os": d.get("os") or "Unknown",
+            "browser": d.get("browser") or "Unknown",
+            "device": d.get("device") or "Desktop",
+            "risk_score": d.get("risk_score") or 0,
+            "risk_level": d.get("risk_level") or "CLEAN"
+        })
+
+    return {
+        "status": "ok",
+        "total_unique_visitors": total_unique,
+        "active_now": active_now,
+        "visited_today": visited_today,
+        "total_countries": total_countries,
+        "total_requests": total_requests,
+        "targets": targets
+    }
+
+
 def get_latest_osint_scan(target: str) -> Optional[Dict[str, Any]]:
     """Retrieve the most recent stored OSINT / Target Detail scan from database for an IP or Public ID."""
     if not target:

@@ -187,23 +187,68 @@ ALL_ANIMALS = [
     ("Moray Eel", "Moray_eel", "Muraenidae"),
 ]
 
-def get_animal_for_public_id(public_id: str) -> Dict[str, Any]:
-    """Map public_id deterministically to an animal species."""
+def get_animal_for_public_id(
+    public_id: str,
+    reserved_handle: str = None,
+    reserved_avatar: str = None,
+    reserved_animal_name: str = None
+) -> Dict[str, Any]:
+    """
+    Map public_id deterministically to an animal species.
+    If reserved_handle is passed (active premium user), returns their exact locked identity.
+    Guarantees that other users cannot be assigned any currently reserved handle.
+    """
+    if reserved_handle and reserved_avatar:
+        name = reserved_animal_name or reserved_handle.split(" #")[0]
+        slug = reserved_avatar.replace("/api/animal/", "").replace("/static/animals/", "").replace(".jpg", "")
+        return {
+            "name": name,
+            "handle": reserved_handle,
+            "wiki_title": name.replace(" ", "_"),
+            "sci_name": "",
+            "slug": slug,
+            "avatar_url": reserved_avatar,
+            "is_reserved": True
+        }
+
+    import database
+    reserved_set = set()
+    try:
+        reserved_set = set(database.get_all_reserved_handles())
+    except Exception:
+        pass
+
     val = int(hashlib.md5(public_id.encode("utf-8")).hexdigest(), 16)
     idx = val % len(ALL_ANIMALS)
+
+    # Collision avoidance: ensure handle does not match any active premium reservation
+    for offset in range(len(ALL_ANIMALS)):
+        curr_idx = (idx + offset) % len(ALL_ANIMALS)
+        name, wiki_title, sci_name = ALL_ANIMALS[curr_idx]
+        slug = wiki_title.lower().replace("_(bird)", "").replace("_(mammal)", "")
+        handle = f"{name} #{public_id[:4]}"
+        avatar_url = f"/api/animal/{slug}"
+        if handle not in reserved_set:
+            return {
+                "name": name,
+                "handle": handle,
+                "wiki_title": wiki_title,
+                "sci_name": sci_name,
+                "slug": slug,
+                "avatar_url": avatar_url,
+                "is_reserved": False
+            }
+
     name, wiki_title, sci_name = ALL_ANIMALS[idx]
     slug = wiki_title.lower().replace("_(bird)", "").replace("_(mammal)", "")
-
-    handle = f"{name} #{public_id[:4]}"
-    avatar_url = f"/api/animal/{slug}"
-
     return {
         "name": name,
-        "handle": handle,
+        "handle": f"{name} #{public_id[:4]}",
         "wiki_title": wiki_title,
         "sci_name": sci_name,
         "slug": slug,
-        "avatar_url": avatar_url
+        "avatar_url": f"/api/animal/{slug}",
+        "is_reserved": False
     }
 
 def get_cached_or_fetch_avatar(slug: str) -> bytes:

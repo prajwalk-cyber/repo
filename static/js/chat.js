@@ -87,12 +87,34 @@ let reconnectTimer = null;
 let isHost = false;
 let isVipUser = false;
 let isIpPremium = false;
-let myIdentity = { name: "Animal", avatar: "/static/animals/snow_leopard.jpg", id: "", sci_name: "" };
+// Instant Profile Identity Hydration:
+// Clear any previously cached identity so fresh identity is applied on refresh
 try {
-  // Clear any previously cached identity — server assigns a fresh one on every page load
   localStorage.removeItem("anon_my_identity");
   localStorage.removeItem("anon_public_id");
+  sessionStorage.removeItem("anon_session_id");
+  localStorage.removeItem("anon_session_id");
   document.cookie = "anon_pid=; path=/; max-age=0; SameSite=Lax";
+} catch (e) {}
+
+// Read from window.__SERVER_IDENTITY (SSR) to avoid any delay or placeholder flash
+let myIdentity = (function() {
+  if (typeof window !== "undefined" && window.__SERVER_IDENTITY && window.__SERVER_IDENTITY.name) {
+    return {
+      name: window.__SERVER_IDENTITY.name,
+      avatar: resolveMediaUrl(window.__SERVER_IDENTITY.avatar || "/static/animals/snow_leopard.jpg"),
+      id: window.__SERVER_IDENTITY.id || "",
+      sci_name: window.__SERVER_IDENTITY.sci_name || "",
+      is_vip: Boolean(window.__SERVER_IDENTITY.is_vip),
+      is_reserved: Boolean(window.__SERVER_IDENTITY.is_reserved),
+      features: window.__SERVER_IDENTITY.premium_features || []
+    };
+  }
+  return { name: "Animal", avatar: resolveMediaUrl("/static/animals/snow_leopard.jpg"), id: "", sci_name: "" };
+})();
+
+// Restore wallet cookie for seamless server session resolution
+try {
   const savedW = localStorage.getItem("anonchat_wallet_addr");
   if (savedW && savedW.startsWith("0x")) {
     document.cookie = `anon_wallet=${encodeURIComponent(savedW)}; path=/; max-age=31536000; SameSite=Lax`;
@@ -111,7 +133,7 @@ try {
             id: uid,
             name: u.name,
             avatar: resolveMediaUrl(u.avatar || "/api/animal/snow_leopard"),
-            isMe: Boolean(u.isMe || (myIdentity && myIdentity.id && uid === myIdentity.id)),
+            isMe: Boolean(myIdentity && myIdentity.id && uid === myIdentity.id),
             lastSeen: Date.now()
           });
         }
@@ -124,13 +146,53 @@ let pendingImage = null;
 let activeReply = null;
 let allMessages = {};
 
-// Generate a fresh session every page load — server hashes IP+session for a new identity each time
-let storedSession = "sess_" + Math.random().toString(36).substring(2, 12) + Math.random().toString(36).substring(2, 12);
+// Fresh session token on each page load/refresh gives user a new animal and username
+let storedSession = (typeof window !== "undefined" && window.__SERVER_IDENTITY && window.__SERVER_IDENTITY.session_id)
+  ? window.__SERVER_IDENTITY.session_id
+  : ("sess_" + Math.random().toString(36).substring(2, 12) + Math.random().toString(36).substring(2, 12));
 try {
-  localStorage.removeItem("anon_session_id");
-  document.cookie = "session_id=; path=/; max-age=0; SameSite=Lax";
   document.cookie = `session_id=${storedSession}; path=/; max-age=3600; SameSite=Lax`;
 } catch (e) {}
+
+// Early fetch to resolve identity over HTTP/2 immediately without waiting for WebSocket handshake
+function fetchEarlyMyIdentity() {
+  if (myIdentity && myIdentity.id && myIdentity.name && myIdentity.name !== "Animal") {
+    updateMyIdentityUI();
+    return;
+  }
+  const sessionParam = storedSession ? `?session_id=${encodeURIComponent(storedSession)}` : '';
+  fetch(`/api/my_identity${sessionParam}`)
+    .then(r => {
+      if (!r.ok && (r.status === 502 || r.status === 503 || r.status === 504)) {
+        consecutiveOfflineFailures++;
+        if (typeof checkServerHealth === "function") {
+          checkServerHealth().then(isUp => { if (!isUp && typeof showServerOfflineScreen === "function") showServerOfflineScreen(); });
+        }
+      }
+      return r.json();
+    })
+    .then(data => {
+      if (data && data.status === "ok" && data.anon_name) {
+        myIdentity = {
+          name: data.anon_name,
+          avatar: resolveMediaUrl(data.avatar_url),
+          id: data.public_id,
+          sci_name: data.sci_name || "",
+          is_vip: Boolean(data.is_vip),
+          is_reserved: Boolean(data.is_reserved),
+          features: data.premium_features || []
+        };
+        updateMyIdentityUI();
+      }
+    })
+    .catch(() => {
+      consecutiveOfflineFailures++;
+      if (typeof checkServerHealth === "function") {
+        checkServerHealth().then(isUp => { if (!isUp && typeof showServerOfflineScreen === "function") showServerOfflineScreen(); });
+      }
+    });
+}
+try { fetchEarlyMyIdentity(); } catch (e) {}
 
 const defaultMainTitle = (window.COLLEGE_CONFIG && window.COLLEGE_CONFIG.title) ? window.COLLEGE_CONFIG.title : "Public Anonymous Board";
 const defaultMainSubtitle = (window.COLLEGE_CONFIG && window.COLLEGE_CONFIG.subtitle) ? window.COLLEGE_CONFIG.subtitle : "100% Anonymous // No registration // Speak freely";
@@ -541,6 +603,123 @@ function formatMessageText(raw) {
   return parsed.join('<br>');
 }
 
+/* =========================================================
+   SERVER OFFLINE & INTERACTIVE RECOVERY ENGINE
+   ========================================================= */
+
+let isServerOffline = false;
+let offlineRecoveryTimer = null;
+let consecutiveOfflineFailures = 0;
+
+function showServerOfflineScreen() {
+  if (isServerOffline) return;
+  isServerOffline = true;
+  const screen = document.getElementById("server-offline-screen");
+  if (screen) {
+    screen.style.display = "flex";
+    void screen.offsetWidth;
+    screen.classList.add("is-active");
+  }
+  startOfflineRecoveryPoller();
+}
+
+function hideServerOfflineScreen() {
+  if (!isServerOffline) return;
+  isServerOffline = false;
+  consecutiveOfflineFailures = 0;
+  if (offlineRecoveryTimer) {
+    clearInterval(offlineRecoveryTimer);
+    offlineRecoveryTimer = null;
+  }
+  const screen = document.getElementById("server-offline-screen");
+  if (screen) {
+    screen.classList.remove("is-active");
+    setTimeout(() => {
+      if (!isServerOffline) screen.style.display = "none";
+    }, 250);
+  }
+}
+
+async function checkServerHealth() {
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 3500);
+    const targetUrl = (BACKEND_BASE ? BACKEND_BASE : '') + "/api/colleges?_t=" + Date.now();
+    const res = await _origFetch(targetUrl, {
+      method: "GET",
+      cache: "no-store",
+      signal: controller.signal
+    });
+    clearTimeout(timeoutId);
+    return Boolean(res && res.ok);
+  } catch (e) {
+    return false;
+  }
+}
+
+async function retryServerConnection() {
+  const retryBtn = document.getElementById("btn-server-offline-retry");
+  const retryText = document.getElementById("server-offline-retry-text");
+  const statusText = document.getElementById("server-offline-status-text");
+  if (retryBtn) retryBtn.disabled = true;
+  if (retryText) retryText.textContent = "Checking...";
+  if (statusText) statusText.textContent = "Pinging server...";
+
+  const isUp = await checkServerHealth();
+  if (isUp) {
+    if (statusText) statusText.textContent = "Server is back online! Reconnecting...";
+    setTimeout(() => {
+      hideServerOfflineScreen();
+      initWebSocket();
+      if (typeof loadMessages === "function") loadMessages(currentRoom || "main");
+      if (typeof loadRooms === "function") loadRooms();
+      if (typeof showToast === "function") {
+        showToast("Connected to server!", "success", 3000);
+      }
+      if (retryBtn) retryBtn.disabled = false;
+      if (retryText) retryText.textContent = "Retry";
+    }, 400);
+  } else {
+    if (statusText) statusText.textContent = "Server is still offline. Try playing games above!";
+    setTimeout(() => {
+      if (retryBtn) retryBtn.disabled = false;
+      if (retryText) retryText.textContent = "Retry";
+    }, 1000);
+  }
+}
+
+function startOfflineRecoveryPoller() {
+  if (offlineRecoveryTimer) clearInterval(offlineRecoveryTimer);
+  offlineRecoveryTimer = setInterval(async () => {
+    if (!isServerOffline) {
+      clearInterval(offlineRecoveryTimer);
+      offlineRecoveryTimer = null;
+      return;
+    }
+    const isUp = await checkServerHealth();
+    if (isUp) {
+      hideServerOfflineScreen();
+      initWebSocket();
+      if (typeof loadMessages === "function") loadMessages(currentRoom || "main");
+      if (typeof loadRooms === "function") loadRooms();
+      if (typeof showToast === "function") {
+        showToast("Server is back online!", "success", 3000);
+      }
+    }
+  }, 4000);
+}
+
+window.showServerOfflineScreen = showServerOfflineScreen;
+window.hideServerOfflineScreen = hideServerOfflineScreen;
+window.retryServerConnection = retryServerConnection;
+
+window.addEventListener("offline", () => {
+  showServerOfflineScreen();
+});
+window.addEventListener("online", () => {
+  retryServerConnection();
+});
+
 function initWebSocket() {
   if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
 
@@ -567,6 +746,10 @@ function initWebSocket() {
     ws = new WebSocket(wsUrl);
   } catch (err) {
     console.error("WS init exception:", err);
+    consecutiveOfflineFailures++;
+    checkServerHealth().then(isUp => {
+      if (!isUp) showServerOfflineScreen();
+    });
     clearTimeout(reconnectTimer);
     reconnectTimer = setTimeout(initWebSocket, 2000);
     return;
@@ -574,6 +757,8 @@ function initWebSocket() {
 
   ws.onopen = () => {
     console.log("Connected to /anon/");
+    consecutiveOfflineFailures = 0;
+    hideServerOfflineScreen();
     if (currentRoom) {
       try {
         ws.send(JSON.stringify({ action: "join_room", room_id: currentRoom }));
@@ -591,10 +776,27 @@ function initWebSocket() {
     }
   };
 
+  ws.onerror = (err) => {
+    console.warn("WS error:", err);
+    consecutiveOfflineFailures++;
+    if (consecutiveOfflineFailures >= 2) {
+      checkServerHealth().then(isUp => {
+        if (!isUp) showServerOfflineScreen();
+      });
+    }
+  };
+
   ws.onclose = () => {
     clearTimeout(reconnectTimer);
     reconnectTimer = setTimeout(initWebSocket, 2000);
     if (typeof startAdaptivePollers === "function") startAdaptivePollers();
+
+    consecutiveOfflineFailures++;
+    if (consecutiveOfflineFailures >= 2) {
+      checkServerHealth().then(isUp => {
+        if (!isUp) showServerOfflineScreen();
+      });
+    }
   };
 }
 
@@ -623,7 +825,6 @@ function handleWSEvent(data) {
       is_reserved: Boolean(data.is_reserved),
       features: data.premium_features || []
     };
-    // Identity is session-only — not persisted so every page load gets a fresh animal + name
     isHost = window.ANONCHAT_FORCE_USER_MODE ? false : Boolean(data.is_host);
     if (data.is_vip) {
       isIpPremium = true;
@@ -2128,38 +2329,50 @@ function removePendingImage() {
 
 function applyThemeGlobally(themeName, showToastNotification = true) {
   const legacyMap = {
-    'slate': 'retro-amber',
-    'slate-dark': 'retro-amber',
-    'emerald': 'vintage-sepia',
-    'emerald-night': 'vintage-sepia',
+    'slate': 'architect-cement',
+    'slate-dark': 'architect-cement',
+    'cyber-slate': 'architect-cement',
+    'emerald': 'nordic-forest',
+    'emerald-night': 'nordic-forest',
     'sepia': 'vintage-sepia',
     'vintage': 'vintage-sepia',
     'parchment': 'vintage-sepia',
-    'amber': 'retro-amber',
-    'vintage-amber': 'retro-amber',
-    'vintage-dark': 'retro-amber',
+    'amber': 'warm-cream',
+    'vintage-amber': 'vintage-sepia',
+    'vintage-dark': 'dracula-obsidian',
+    'retro-amber': 'vintage-sepia',
     'nordic-light': 'mono-paper',
-    'nordic-dusk': 'retro-amber',
-    'dracula': 'current-theme',
+    'nordic-dusk': 'dracula-obsidian',
+    'tokyo-midnight': 'dracula-obsidian',
+    'midnight-dark': 'dracula-obsidian',
+    'current-theme': 'architect-cement',
+    'dracula': 'dracula-obsidian',
     'terracotta': 'warm-cream',
     'warm-paper': 'warm-cream',
-    'dark': 'mono-noir',
-    'afterclass': 'current-theme',
-    'default': 'mono-noir',
+    'dark': 'dracula-obsidian',
+    'mono-noir': 'architect-cement',
+    'afterclass': 'architect-cement',
+    'default': 'architect-cement',
     'paper': 'mono-paper',
     'light': 'mono-paper',
-    'obsidian': 'mono-noir'
+    'obsidian': 'dracula-obsidian',
+    'cement': 'architect-cement'
   };
-  const activeTheme = legacyMap[themeName] || themeName || 'mono-noir';
+  const activeTheme = legacyMap[themeName] || themeName || 'architect-cement';
   document.documentElement.setAttribute("data-theme", activeTheme);
   localStorage.setItem("anon_theme", activeTheme);
   localStorage.setItem("user_theme", activeTheme);
+  if (showToastNotification) {
+    try {
+      localStorage.setItem("user_theme_custom", "true");
+    } catch (e) {}
+  }
   const sel = document.getElementById("theme-select");
   if (sel) sel.value = activeTheme;
 
   document.querySelectorAll(".theme-option-card").forEach(card => {
     const cardVal = card.getAttribute("data-theme-val");
-    if (cardVal === activeTheme || (activeTheme === 'current-theme' && (cardVal === 'afterclass' || cardVal === 'current-theme'))) {
+    if (cardVal === activeTheme) {
       card.classList.add("active");
     } else {
       card.classList.remove("active");
@@ -2168,11 +2381,10 @@ function applyThemeGlobally(themeName, showToastNotification = true) {
 
   if (showToastNotification && typeof showToast === 'function') {
     const themeNames = {
-      'current-theme': 'Midnight Dark',
-      'afterclass': 'Midnight Dark',
+      'nordic-forest': 'Nordic Forest',
+      'dracula-obsidian': 'Dracula Obsidian',
+      'architect-cement': 'Architect Cement',
       'mono-paper': 'Pure Paper Light',
-      'mono-noir': 'OLED Noir',
-      'retro-amber': 'Retro Amber',
       'vintage-sepia': 'Vintage Sepia',
       'warm-cream': 'Warm Cream'
     };
@@ -2182,10 +2394,16 @@ function applyThemeGlobally(themeName, showToastNotification = true) {
 }
 
 function changeTheme(themeName) {
+  try {
+    localStorage.setItem("user_theme_custom", "true");
+  } catch (e) {}
   applyThemeGlobally(themeName, false);
 }
 
 function selectThemeOption(themeName) {
+  try {
+    localStorage.setItem("user_theme_custom", "true");
+  } catch (e) {}
   applyThemeGlobally(themeName, true);
   if (typeof closeThemeMenu === 'function') closeThemeMenu();
   if (typeof closeHamburgerMenu === 'function') closeHamburgerMenu();
@@ -6585,7 +6803,7 @@ function updatePrivateRoomBanner() {
       }
 
       if (membersEl) {
-        membersEl.innerHTML = `<span style="color:var(--text-date); font-size:11.5px;">🔒 Direct 1-on-1 Chat • WhatsApp-style private</span>`;
+        membersEl.innerHTML = `<span style="color:var(--text-date); font-size:11.5px;">🔒 Direct 1-on-1 Chat </span>`;
       }
 
       const boardTitle = document.getElementById("board-room-title");
@@ -6707,9 +6925,7 @@ let _lastRoomsFingerprint = "";
 async function loadRooms(forceRender = false) {
   try {
     const collegeParam = (window.COLLEGE_CONFIG && window.COLLEGE_CONFIG.id) ? `&college=${encodeURIComponent(window.COLLEGE_CONFIG.id)}` : '';
-    const savedRoomIds = (typeof getSavedUserRoomIds === "function") ? getSavedUserRoomIds() : [];
-    const roomsParam = savedRoomIds.length > 0 ? `&rooms=${encodeURIComponent(savedRoomIds.join(','))}` : '';
-    const res = await fetch(`/api/rooms?session_id=${encodeURIComponent(storedSession)}${collegeParam}${roomsParam}`);
+    const res = await fetch(`/api/rooms?session_id=${encodeURIComponent(storedSession)}${collegeParam}`);
     const data = await res.json();
     if (data.rooms) {
       const fp = data.rooms.map(r => `${r.room_id}:${r.name}:${r.is_premium}:${r.is_persistent}:${(r.members || []).length}`).sort().join("|");
@@ -6995,10 +7211,28 @@ async function loadMessages(roomId = "main") {
     const isPublic = (typeof PUBLIC_STREAMS !== "undefined" && Boolean(PUBLIC_STREAMS[roomId])) || roomId === "main";
     const msgLimit = isPublic ? 35 : 150;
     const collegeParam = (window.COLLEGE_CONFIG && window.COLLEGE_CONFIG.id) ? `&college=${encodeURIComponent(window.COLLEGE_CONFIG.id)}` : '';
-    const savedRoomIds = (typeof getSavedUserRoomIds === "function") ? getSavedUserRoomIds() : [];
-    const roomsParam = savedRoomIds.length > 0 ? `&rooms=${encodeURIComponent(savedRoomIds.join(','))}` : '';
-    const res = await fetch(`/api/messages?room_id=${encodeURIComponent(roomId)}&limit=${msgLimit}&session_id=${encodeURIComponent(storedSession)}${collegeParam}${roomsParam}`);
+    const res = await fetch(`/api/messages?room_id=${encodeURIComponent(roomId)}&limit=${msgLimit}&session_id=${encodeURIComponent(storedSession)}${collegeParam}`);
+    if (res.status === 403) {
+      if (typeof showToast === "function") showToast("Access denied: Not authorized for this private room", "error");
+      if (typeof removeUserRoom === "function") removeUserRoom(roomId);
+      switchRoom("main");
+      return;
+    }
     const data = await res.json();
+    if (data.my_identity) {
+      const mid = data.my_identity;
+      if (!myIdentity || !myIdentity.id || myIdentity.name === "Animal" || myIdentity.name !== mid.anon_name) {
+        myIdentity = {
+          name: mid.anon_name,
+          avatar: resolveMediaUrl(mid.avatar_url),
+          id: mid.public_id,
+          sci_name: mid.sci_name || "",
+          is_vip: Boolean(mid.is_vip),
+          is_reserved: Boolean(mid.is_reserved),
+          features: mid.premium_features || []
+        };
+      }
+    }
     isHost = window.ANONCHAT_FORCE_USER_MODE ? false : Boolean(data.is_host);
     updateMyIdentityUI();
 
@@ -7019,6 +7253,12 @@ async function loadMessages(roomId = "main") {
     } catch (e) {}
   } catch (e) {
     console.error("Load messages error", e);
+    consecutiveOfflineFailures++;
+    if (typeof checkServerHealth === "function") {
+      checkServerHealth().then(isUp => {
+        if (!isUp && typeof showServerOfflineScreen === "function") showServerOfflineScreen();
+      });
+    }
   }
 }
 
@@ -7947,7 +8187,8 @@ function initApp() {
     syncWalletStatusFromServer();
   });
 
-  const savedTheme = localStorage.getItem("user_theme") || localStorage.getItem("anon_theme") || "mono-noir";
+  const hasCustomTheme = localStorage.getItem("user_theme_custom") === "true";
+  const savedTheme = hasCustomTheme ? (localStorage.getItem("user_theme") || "architect-cement") : "architect-cement";
   applyThemeGlobally(savedTheme, false);
 
   updateMyIdentityUI();
@@ -8192,12 +8433,8 @@ async function openShareModal() {
         }
       }
 
-      if (data.lan_url && lanInput) {
-        lanInput.value = data.lan_url;
-      }
-
       if (qrImg) {
-        const activeTarget = data.public_url || data.lan_url || window.location.origin;
+        const activeTarget = data.public_url || "https://afterclass.bond";
         qrImg.src = resolveMediaUrl(`/api/qrcode?custom_url=${encodeURIComponent(activeTarget)}&t=${Date.now()}`);
       }
     }

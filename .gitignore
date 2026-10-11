@@ -4,7 +4,9 @@
 *.db-wal
 *.db-shm
 .admin_token
-.ngrok_domain
+.admin_password
+*.pem
+*.key
 .tunnel_token
 .tunnel_domain
 .tunnel.pid
@@ -27,6 +29,18 @@ __pycache__/
 .venv/
 venv/
 env/
+*_venv/
+soup_venv/
+soup_repo/
+
+# ML Models, Weights & Fine-tuning Checkpoints
+models/
+qwen-finetune/
+
+# Logs & Archives
+*.log
+*.zip
+dist_pages/
 
 # System & Editor configs
 .DS_Store
