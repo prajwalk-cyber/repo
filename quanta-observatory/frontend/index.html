@@ -11,11 +11,11 @@
   <!-- Top Bar -->
   <header class="topbar">
     <div class="brand">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ochre)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
       </svg>
-      QUANTA <span style="color:var(--accent-cyan)">OBSERVATORY</span>
-      <span class="brand-badge">RESEARCH LAB v1.0</span>
+      QUANTA <span style="color:var(--accent-ochre); font-style:italic;">Observatory</span>
+      <span class="brand-badge">Vintage Archive</span>
     </div>
     <nav class="nav-links">
       <button class="nav-tab active" data-tab="tab-overview">Overview</button>
@@ -25,8 +25,12 @@
       <button class="nav-tab" data-tab="tab-benchmarks">Benchmarks</button>
       <button class="nav-tab" data-tab="tab-keys">Key Lifecycle</button>
     </nav>
-    <div style="display:flex; align-items:center; gap:8px;">
-      <span class="badge badge-green"><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent-green);"></span> 127.0.0.1:8765</span>
+    <div style="display:flex; align-items:center; gap:10px;">
+      <button id="theme-toggle-btn" class="theme-toggle-btn" title="Toggle between Vintage Bakelite (Dark) and Archival Paper (Light)">
+        <span id="theme-toggle-icon">☼</span>
+        <span id="theme-toggle-label">Archival Paper</span>
+      </button>
+      <span class="badge badge-green"><span class="pulse-dot"></span> 127.0.0.1:8765</span>
       <span class="badge badge-purple">RFC 10024 PQC</span>
     </div>
   </header>

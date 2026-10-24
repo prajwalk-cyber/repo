@@ -223,8 +223,41 @@ async function runBenchmark() {
   }
 }
 
+// ── Theme Management (Vintage Rare Simple Colors) ──
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  const icon = document.getElementById("theme-toggle-icon");
+  const label = document.getElementById("theme-toggle-label");
+  if (icon && label) {
+    if (theme === "vintage-light") {
+      icon.innerText = "☾";
+      label.innerText = "Bakelite Dark";
+    } else {
+      icon.innerText = "☼";
+      label.innerText = "Archival Paper";
+    }
+  }
+}
+
+function initTheme() {
+  const saved = localStorage.getItem("quanta-theme") || "vintage-dark";
+  applyTheme(saved);
+
+  const toggleBtn = document.getElementById("theme-toggle-btn");
+  if (toggleBtn) {
+    toggleBtn.addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-theme") || "vintage-dark";
+      const next = current === "vintage-dark" ? "vintage-light" : "vintage-dark";
+      applyTheme(next);
+      localStorage.setItem("quanta-theme", next);
+      addLog(`🎨 Theme switched to: ${next === "vintage-light" ? "Archival Vellum (Light)" : "Vintage Bakelite & Brass (Dark)"}`, "info");
+    });
+  }
+}
+
 // ── Initialization ──
 document.addEventListener("DOMContentLoaded", () => {
+  initTheme();
   document.querySelectorAll(".nav-tab").forEach(tab => {
     tab.addEventListener("click", () => setTab(tab.getAttribute("data-tab")));
   });
@@ -243,6 +276,6 @@ document.addEventListener("DOMContentLoaded", () => {
   loadStandards();
   setInterval(refreshStatus, 4000);
   
-  addLog("🟢 QUANTA Security Observatory Initialized on http://127.0.0.1:8765", "ok");
+  addLog("🏛️ QUANTA Security Observatory Initialized in Vintage Rare Theme", "ok");
   addLog("⚛️ OpenSSL 3.6+ Native PQC Engine Active (RFC 10024 X25519MLKEM768)", "info");
 });
