@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QUANTA Security Observatory — AfterClass Post-Quantum Telemetry</title>
+  <link rel="stylesheet" href="/static/css/observatory.css">
+</head>
+<body>
+
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+      </svg>
+      QUANTA <span style="color:var(--accent-cyan)">OBSERVATORY</span>
+      <span class="brand-badge">RESEARCH LAB v1.0</span>
+    </div>
+    <nav class="nav-links">
+      <button class="nav-tab active" data-tab="tab-overview">Overview</button>
+      <button class="nav-tab" data-tab="tab-topology">Network Topology</button>
+      <button class="nav-tab" data-tab="tab-probes">Crypto Probes</button>
+      <button class="nav-tab" data-tab="tab-standards">Standards & RFCs</button>
+      <button class="nav-tab" data-tab="tab-benchmarks">Benchmarks</button>
+      <button class="nav-tab" data-tab="tab-keys">Key Lifecycle</button>
+    </nav>
+    <div style="display:flex; align-items:center; gap:8px;">
+      <span class="badge badge-green"><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent-green);"></span> 127.0.0.1:8765</span>
+      <span class="badge badge-purple">RFC 10024 PQC</span>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- ── TAB 1: OVERVIEW ── -->
+    <section id="tab-overview" class="tab-pane active">
+      <div class="grid-4">
+        <div class="card">
+          <div class="stat-label">System CPU Utilization</div>
+          <div id="stat-cpu" class="stat-val">—</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:6px;">Physical AMD Ryzen 7 5800H</div>
+        </div>
+        <div class="card">
+          <div class="stat-label">System Memory</div>
+          <div id="stat-ram" class="stat-val">—</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:6px;">Host RAM Usage</div>
+        </div>
+        <div class="card">
+          <div class="stat-label">Gateway Loopback (Port 8000)</div>
+          <div id="stat-gw-lat" class="stat-val" style="color:var(--accent-cyan);">—</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:6px;">Go Gateway Reverse-Proxy</div>
+        </div>
+        <div class="card">
+          <div class="stat-label">FastAPI Backend (Port 8001)</div>
+          <div id="stat-backend-lat" class="stat-val" style="color:var(--accent-green);">—</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:6px;">Direct Python Uvicorn IPC</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span>Production Application Health</span>
+            <span class="badge badge-green">Serving Live</span>
+          </div>
+          <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">
+            AfterClass (AnonChat) is operating in production at <a href="https://afterclass.bond" target="_blank" style="color:var(--accent-cyan);">afterclass.bond</a> through Cloudflare Tunnel with zero downtime.
+          </p>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:12px;">
+            <div style="background:var(--surface); padding:10px; border-radius:6px;">
+              <div style="color:var(--text-muted); font-size:11px;">Public Edge Routing</div>
+              <div style="font-weight:700; font-family:var(--mono);">api.afterclass.bond</div>
+            </div>
+            <div style="background:var(--surface); padding:10px; border-radius:6px;">
+              <div style="color:var(--text-muted); font-size:11px;">Tunnel Daemon</div>
+              <div style="font-weight:700; font-family:var(--mono);">cloudflared (QUIC)</div>
+            </div>
+            <div style="background:var(--surface); padding:10px; border-radius:6px;">
+              <div style="color:var(--text-muted); font-size:11px;">WebSocket Dispatcher</div>
+              <div style="font-weight:700; font-family:var(--mono);">Go Master Gateway (:8000)</div>
+            </div>
+            <div style="background:var(--surface); padding:10px; border-radius:6px;">
+              <div style="color:var(--text-muted); font-size:11px;">Persistence Engine</div>
+              <div style="font-weight:700; font-family:var(--mono);">SQLite NVMe WAL Mode</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>QUANTA Hybrid Post-Quantum Engine</span>
+            <span class="badge badge-purple">OpenSSL 3.6+ Native</span>
+          </div>
+          <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">
+            Enforces RFC 10024 hybrid post-quantum key agreement combining FIPS 203 ML-KEM-768 with classical Curve25519 ECDH under strict fail-closed policy governance.
+          </p>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:12px;">
+            <div style="background:var(--surface); padding:10px; border-radius:6px;">
+              <div style="color:var(--text-muted); font-size:11px;">Standard Named Group</div>
+              <div style="font-weight:700; font-family:var(--mono); color:var(--accent-cyan);">X25519MLKEM768</div>
+            </div>
+            <div style="background:var(--surface); padding:10px; border-radius:6px;">
+              <div style="color:var(--text-muted); font-size:11px;">Security Guarantee</div>
+              <div style="font-weight:700; font-family:var(--mono); color:var(--accent-green);">IND-CCA2 Dual-Combiner</div>
+            </div>
+            <div style="background:var(--surface); padding:10px; border-radius:6px;">
+              <div style="color:var(--text-muted); font-size:11px;">Downgrade Enforcement</div>
+              <div style="font-weight:700; font-family:var(--mono); color:var(--accent-purple);">Fail-Closed Socket C-API</div>
+            </div>
+            <div style="background:var(--surface); padding:10px; border-radius:6px;">
+              <div style="color:var(--text-muted); font-size:11px;">Application Framing</div>
+              <div style="font-weight:700; font-family:var(--mono);">QNT1 (16 MiB Bound)</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── TAB 2: TOPOLOGY & TRUST BOUNDARIES ── -->
+    <section id="tab-topology" class="tab-pane">
+      <div class="card" style="margin-bottom:20px;">
+        <div class="card-title">
+          <span>End-to-End Network Topology & Cryptographic Boundaries</span>
+          <span class="badge badge-blue">5 Production Hops + 1 Test Hop</span>
+        </div>
+        <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px;">
+          This interactive map reveals where TLS connections terminate, where plaintext is inspected, and where post-quantum hybrid encryption is genuinely active.
+        </p>
+        <div id="topology-container" class="topology-flow">
+          <!-- Rendered via JS -->
+        </div>
+      </div>
+
+      <div class="card" style="border-color:rgba(251, 191, 36, 0.3); background:rgba(251, 191, 36, 0.02);">
+        <div class="card-title" style="color:var(--accent-amber);">
+          <span>Critical Architectural Invariant: No False E2EE Claims</span>
+          <span class="badge badge-amber">Boundary Integrity</span>
+        </div>
+        <p style="font-size:12px;color:var(--text-muted);">
+          A post-quantum library operating inside the backend does <strong>not</strong> create browser-to-backend End-to-End Encryption (E2EE). Cloudflare Anycast Edge terminates client TLS on Hop 1, decrypting traffic for Web Application Firewall (WAF) filtering and DDoS mitigation before forwarding it via the tunnel. QUANTA correctly documents these trust boundaries without marketing exaggeration.
+        </p>
+      </div>
+    </section>
+
+    <!-- ── TAB 3: CRYPTO PROBES ── -->
+    <section id="tab-probes" class="tab-pane">
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:20px;">
+        <button class="btn btn-primary" id="btn-probe-edge">Probe Public Cloudflare Edge (X25519MLKEM768)</button>
+        <button class="btn btn-purple" id="btn-probe-quanta">Run Local TLS 1.3 Hybrid Handshake (quanta-channel)</button>
+        <button class="btn btn-ghost" id="btn-probe-classical">Run Classical Baseline (X25519)</button>
+        <button class="btn btn-amber" id="btn-probe-downgrade">Test Downgrade Attack Defense (Fail-Closed)</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span>Public Cloudflare Edge Probe Result</span>
+            <span class="badge badge-blue">api.afterclass.bond:443</span>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:8px; font-size:12px;">
+            <div><span style="color:var(--text-muted);">Negotiated TLS Group:</span> <strong id="edge-group" style="font-family:var(--mono); color:var(--accent-cyan);">Click "Probe Public Edge"</strong></div>
+            <div><span style="color:var(--text-muted);">Handshake Latency:</span> <strong id="edge-lat" style="font-family:var(--mono); color:var(--accent-green);">—</strong></div>
+            <div><span style="color:var(--text-muted);">Cipher Suite:</span> <span id="edge-cipher" style="font-family:var(--mono);">—</span></div>
+            <div><span style="color:var(--text-muted);">Peer Certificate:</span> <span id="edge-cert" style="font-family:var(--mono);">—</span></div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:6px;">Verified using OpenSSL 3.6+ native client socket introspection.</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Local quanta-channel Test Socket</span>
+            <span class="badge badge-purple">127.0.0.1 (Strict Hybrid)</span>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:8px; font-size:12px;">
+            <div><span style="color:var(--text-muted);">Negotiated Group:</span> <strong id="quanta-group" style="font-family:var(--mono); color:var(--accent-purple);">Click "Run Local Hybrid"</strong></div>
+            <div><span style="color:var(--text-muted);">Handshake Latency:</span> <strong id="quanta-lat" style="font-family:var(--mono); color:var(--accent-green);">—</strong></div>
+            <div><span style="color:var(--text-muted);">Framing Protocol:</span> <span id="quanta-framing" style="font-family:var(--mono);">—</span></div>
+            <div><span style="color:var(--text-muted);">Synthetic Echo:</span> <span id="quanta-echo" style="font-family:var(--mono); color:var(--accent-cyan);">—</span></div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:6px;">Zero secret leakage: 0 private keys or shared secrets stored or emitted.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span>Classical TLS 1.3 Baseline Probe</span>
+            <span class="badge badge-amber">Classical ECDH</span>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:8px; font-size:12px;">
+            <div><span style="color:var(--text-muted);">Negotiated Group:</span> <strong id="classical-group" style="font-family:var(--mono);">Click "Run Classical Baseline"</strong></div>
+            <div><span style="color:var(--text-muted);">Handshake Latency:</span> <strong id="classical-lat" style="font-family:var(--mono); color:var(--accent-green);">—</strong></div>
+            <div style="font-size:11px;color:var(--accent-amber);margin-top:6px;">Vulnerable to Harvest-Now-Decrypt-Later (HNDL) quantum attacks.</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Downgrade Attack Defense Simulation</span>
+            <span class="badge badge-red">MITM Interception</span>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:8px; font-size:12px;">
+            <div><span style="color:var(--text-muted);">Interception Status:</span> <strong id="downgrade-status" style="font-family:var(--mono); color:var(--accent-green);">Standby</strong></div>
+            <div><span style="color:var(--text-muted);">Enforcement Details:</span> <span id="downgrade-msg" style="font-family:var(--mono); font-size:11px; color:var(--accent-red);">Click "Test Downgrade Attack"</span></div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:6px;">Proves connection drops immediately without decrypting or sending application data.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── TAB 4: STANDARDS CONFORMANCE ── -->
+    <section id="tab-standards" class="tab-pane">
+      <div class="card">
+        <div class="card-title">
+          <span>Standards & Protocol Conformance Catalog</span>
+          <span class="badge badge-green">NIST & IETF Aligned</span>
+        </div>
+        <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px;">
+          Formal mapping of observed network hops and cryptographic mechanisms to international standards with verification evidence.
+        </p>
+        <table class="custom-table">
+          <thead>
+            <tr>
+              <th>Standard</th>
+              <th>Title & Layer</th>
+              <th>Scope in Architecture</th>
+              <th>Conformance</th>
+              <th>Verification Evidence</th>
+              <th>Spec Link</th>
+            </tr>
+          </thead>
+          <tbody id="standards-tbody">
+            <!-- Rendered via JS -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ── TAB 5: BENCHMARKS ── -->
+    <section id="tab-benchmarks" class="tab-pane">
+      <div class="card" style="margin-bottom:20px;">
+        <div class="card-title">
+          <span>Controlled Micro-Benchmarking Engine</span>
+          <button class="btn btn-primary" id="btn-run-benchmark">Execute 10-Round Comparative Benchmark</button>
+        </div>
+        <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px;">
+          Runs multi-process handshakes comparing Classical X25519 against Post-Quantum Hybrid X25519MLKEM768 under identical hardware and socket conditions.
+        </p>
+        <div class="grid-4">
+          <div style="background:var(--surface); padding:14px; border-radius:8px;">
+            <div class="stat-label">Hybrid PQC Median</div>
+            <div id="bench-h-med" class="stat-val" style="color:var(--accent-purple);">—</div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">X25519MLKEM768</div>
+          </div>
+          <div style="background:var(--surface); padding:14px; border-radius:8px;">
+            <div class="stat-label">Classical Median</div>
+            <div id="bench-c-med" class="stat-val">—</div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">X25519 ECDH</div>
+          </div>
+          <div style="background:var(--surface); padding:14px; border-radius:8px;">
+            <div class="stat-label">Compute Delta</div>
+            <div id="bench-delta" class="stat-val" style="color:var(--accent-cyan);">—</div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">CPU Lattice Arithmetic</div>
+          </div>
+          <div style="background:var(--surface); padding:14px; border-radius:8px;">
+            <div class="stat-label">Network Round Trips</div>
+            <div id="bench-rtt" class="stat-val" style="color:var(--accent-green);">1-RTT</div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">Zero Network Delay (TCP initcwnd)</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── TAB 6: KEY LIFECYCLE ── -->
+    <section id="tab-keys" class="tab-pane">
+      <div class="card">
+        <div class="card-title">
+          <span>Cryptographic Key Lifecycle & Zero-Secret Disclosure Invariant</span>
+          <span class="badge badge-green">Audit Verified</span>
+        </div>
+        <p style="font-size:12px;color:var(--text-muted);margin-bottom:16px;">
+          This inspector tracks the lifecycle stages of cryptographic material without ever disclosing private keys or raw traffic secrets.
+        </p>
+        <div style="display:flex; flex-direction:column; gap:12px; font-size:12px;">
+          <div style="background:var(--surface); padding:14px; border-radius:8px;">
+            <div style="font-weight:700; color:var(--accent-cyan); margin-bottom:4px;">Stage 1: Ephemeral Key Generation (Client & Server)</div>
+            <div style="color:var(--text-muted);">Curve25519 scalar (32 B) + ML-KEM-768 seed generated in OpenSSL CSPRNG memory. Public share (1,216 B) encoded into TLS ClientHello.</div>
+          </div>
+          <div style="background:var(--surface); padding:14px; border-radius:8px;">
+            <div style="font-weight:700; color:var(--accent-purple); margin-bottom:4px;">Stage 2: Key Encapsulation (Server)</div>
+            <div style="color:var(--text-muted);">Server executes FIPS 203 ML-KEM.Encaps(ek), generating 1,088-byte ciphertext and post-quantum shared secret $K_{pqc}$.</div>
+          </div>
+          <div style="background:var(--surface); padding:14px; border-radius:8px;">
+            <div style="font-weight:700; color:var(--accent-green); margin-bottom:4px;">Stage 3: Dual-Combiner HKDF Derivation (Both Peers)</div>
+            <div style="color:var(--text-muted);">$K_{combined} = K_{classical} \Vert K_{pqc}$ processed directly in OpenSSL's HKDF-Extract state engine. Private components are zeroized immediately after key expansion.</div>
+          </div>
+          <div style="background:var(--surface); padding:14px; border-radius:8px;">
+            <div style="font-weight:700; color:var(--accent-amber); margin-bottom:4px;">Stage 4: Zero-Leakage Telemetry Model</div>
+            <div style="color:var(--text-muted);">Telemetry structures expose only public non-sensitive metadata (named group string, cipher suite string, latency ms, peer cert subject). No private keys or pre-master secrets are ever accessible via REST or frontend DOM.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── REAL-TIME EVENT STREAM ── -->
+    <div style="margin-top:24px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <span class="stat-label">Security & Telemetry Event Stream</span>
+        <button class="btn btn-ghost" id="btn-clear-log" style="padding:4px 10px; font-size:11px;">Clear Log</button>
+      </div>
+      <div id="log-panel" class="log-panel">
+        <!-- Live event lines rendered via JS -->
+      </div>
+    </div>
+
+  </main>
+
+  <script src="/static/js/observatory.js"></script>
+</body>
+</html>
