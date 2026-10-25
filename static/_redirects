@@ -1,0 +1,19 @@
+/download/*       https://api.afterclass.bond/download/:splat       302
+/api/*            https://api.afterclass.bond/api/:splat            200
+/updates/*        https://api.afterclass.bond/updates/:splat        302
+/release_apk/*    https://api.afterclass.bond/release_apk/:splat    302
+/static/*         /:splat                                           200
+/fun              https://fun.afterclass.bond/                      302
+/fun/             https://fun.afterclass.bond/                      302
+/fun/*            https://fun.afterclass.bond/:splat                302
+/space            https://fun.afterclass.bond/space/                302
+/space/*          https://fun.afterclass.bond/space/:splat          302
+/move             https://fun.afterclass.bond/move/                 302
+/move/*           https://fun.afterclass.bond/move/:splat           302
+/art              https://fun.afterclass.bond/art/                  302
+/art/*            https://fun.afterclass.bond/art/:splat            302
+/surprise         https://fun.afterclass.bond/surprise/             302
+/surprise/*       https://fun.afterclass.bond/surprise/:splat       302
+/life.html        https://fun.afterclass.bond/life.html             302
+/*                /index.html                                       200
+

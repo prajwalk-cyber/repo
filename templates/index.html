@@ -501,7 +501,7 @@
 
         <div class="my-identity-badge" title="Your assigned anonymous profile (Click to view full photo)" onclick="showMyProfileModal()" style="cursor:pointer;">
           <img id="my-animal-avatar" src="{{ animal.avatar_url if animal else '/static/animals/snow_leopard.jpg' }}" alt="Animal DP" decoding="async" fetchpriority="high">
-          <span id="my-animal-name">{{ (animal.handle ~ (' <span class="vip-badge" style="font-size:9px; vertical-align:middle;" title="VIP Member (Permanent Reservation)">VIP 👑</span>' if is_vip else '')) | safe if animal else 'Connecting...' }}</span>
+          <span id="my-animal-name">{{ animal.handle if animal else 'Connecting...' }}</span>
         </div>
 
         <!-- Find Someone (Primary Match Action Pill) -->
@@ -631,15 +631,13 @@
                   <span class="hamburger-item-text">Share Link &amp; QR</span>
                 </button>
 
-                <!-- Temporarily disabled for current release: Returning in next update -->
-                <!--
-                <button class="hamburger-item" onclick="closeHamburgerMenu(); openWeb3Modal();" title="AfterClass Premium Features &amp; Perks">
+                <!-- Premium -->
+                <button class="hamburger-item" onclick="closeHamburgerMenu(); openVipAuthModal();" title="Premium">
                   <span class="hamburger-item-icon">
-                    <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-crown"></use></svg>
+                    <svg class="ui-icon ui-icon-sm" aria-hidden="true" style="color:var(--text-main);"><use href="#icon-crown"></use></svg>
                   </span>
-                  <span class="hamburger-item-text">Premium</span>
+                  <span class="hamburger-item-text" id="hamburger-vip-label">Premium</span>
                 </button>
-                -->
 
 
                 <button class="hamburger-item" onclick="closeHamburgerMenu(); openFeedbackModal();" title="Send anonymous suggestions &amp; feedback to admin">
@@ -906,7 +904,7 @@
         <div class="sidebar-profile-header">
           <img id="right-sidebar-avatar" class="sidebar-user-dp" src="{{ animal.avatar_url if animal else '/static/animals/snow_leopard.jpg' }}" alt="My Animal DP" decoding="async">
           <div class="sidebar-user-details">
-            <div class="sidebar-user-name" id="right-sidebar-name">{{ (animal.handle ~ (' <span class="vip-badge" style="font-size:9px; vertical-align:middle;">👑</span>' if is_vip else '')) | safe if animal else 'Connecting...' }}</div>
+            <div class="sidebar-user-name" id="right-sidebar-name">{{ animal.handle if animal else 'Connecting...' }}</div>
             <div class="sidebar-user-status">Anonymous Campus Peer</div>
           </div>
         </div>
@@ -1401,6 +1399,291 @@
     </div>
   </div>
 
+  <!-- Modal: Premium Account -->
+  <div id="modal-vip-auth" class="modal-overlay" onclick="if(event.target === this) closeVipAuthModal()">
+    <div class="modal-content" style="max-width: 500px; max-height: 90vh; overflow-y: auto; border-radius: var(--radius-lg, 16px);">
+      <div class="modal-header">
+        <span style="display:inline-flex; align-items:center; gap:8px; font-weight:800; font-size:16px; color:var(--text-main);">
+          <svg class="ui-icon ui-icon-sm" aria-hidden="true" style="color:var(--text-main);"><use href="#icon-crown"></use></svg>
+          Premium
+        </span>
+        <button class="modal-close-btn" onclick="closeVipAuthModal()" aria-label="Close modal">
+          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-x"></use></svg>
+        </button>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <div style="display:flex; gap:6px; margin-bottom:16px; border-bottom:1px solid var(--border-post); padding-bottom:8px; flex-wrap:wrap;">
+        <button type="button" class="btn-top" id="vip-tab-btn-login" onclick="switchVipAuthTab('login')" style="flex:1; min-width:70px; padding:7px 8px; font-size:12px; font-weight:700; border-radius:8px; background:var(--btn-submit); color:var(--btn-submit-text);">
+          Login
+        </button>
+        <button type="button" class="btn-top" id="vip-tab-btn-register" onclick="switchVipAuthTab('register')" style="flex:1; min-width:95px; padding:7px 8px; font-size:12px; font-weight:700; border-radius:8px; background:var(--bg-subtle); color:var(--text-main); border:1px solid var(--border-post);">
+          Create Account
+        </button>
+        <button type="button" class="btn-top" id="vip-tab-btn-claim" onclick="switchVipAuthTab('claim')" style="flex:1; min-width:105px; padding:7px 8px; font-size:12px; font-weight:700; border-radius:8px; background:var(--bg-subtle); color:var(--text-main); border:1px solid var(--border-post);">
+          Claim Free Coin
+        </button>
+        <button type="button" class="btn-top" id="vip-tab-btn-status" onclick="switchVipAuthTab('status')" style="display:none; flex:1; min-width:85px; padding:7px 8px; font-size:12px; font-weight:700; border-radius:8px; background:var(--bg-subtle); color:var(--text-main); border:1px solid var(--border-post);">
+          My Premium
+        </button>
+      </div>
+
+      <!-- Tab 1: Login -->
+      <div id="vip-tab-panel-login">
+        <p style="font-size:12px; color:var(--text-muted); margin-bottom:14px; line-height:1.4;">
+          Log in to restore your static handle, badge, and perks across any network or hotspot.
+        </p>
+
+        <form onsubmit="submitVipLogin(event)" style="display:flex; flex-direction:column; gap:12px;">
+          <div>
+            <label style="font-size:11.5px; font-weight:600; color:var(--text-main); display:block; margin-bottom:4px;">Username</label>
+            <input type="text" id="vip-login-username" class="compose-textarea" placeholder="Enter your handle" required autocomplete="username" style="height:38px; margin-bottom:0; font-size:13px;">
+          </div>
+
+          <div>
+            <label style="font-size:11.5px; font-weight:600; color:var(--text-main); display:block; margin-bottom:4px;">Password</label>
+            <input type="password" id="vip-login-password" class="compose-textarea" placeholder="Enter your password" required autocomplete="current-password" style="height:38px; margin-bottom:0; font-size:13px;">
+          </div>
+
+          <div id="vip-login-error" style="display:none; font-size:11.5px; color:#ef4444; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); border-radius:6px; padding:6px 10px;"></div>
+
+          <button type="submit" id="btn-submit-vip-login" class="btn-web3-action" style="width:100%; height:40px; font-weight:700; font-size:13px; margin-top:4px;">
+            Log In
+          </button>
+        </form>
+
+        <div style="text-align:center; margin-top:14px; font-size:12px; color:var(--text-muted);">
+          Don't have an account?
+          <a href="javascript:void(0)" onclick="switchVipAuthTab('register')" style="color:var(--accent); font-weight:700; text-decoration:none; margin-left:4px;">Create Account →</a>
+        </div>
+      </div>
+
+      <!-- Tab 2: Create Account -->
+      <div id="vip-tab-panel-register" style="display:none;">
+        <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px; line-height:1.4;">
+          100% Anonymous. Your handle and avatar stay locked to you across all network changes.
+        </p>
+
+        <form onsubmit="submitVipRegister(event)" style="display:flex; flex-direction:column; gap:12px;">
+          <div>
+            <label style="font-size:11.5px; font-weight:600; color:var(--text-main); display:block; margin-bottom:4px;">User Name</label>
+            <input type="text" id="vip-reg-username" class="compose-textarea" placeholder="Enter your user name" minlength="3" maxlength="24" required style="height:38px; margin-bottom:0; font-size:13px;">
+            <div style="font-size:10.5px; color:var(--text-muted); margin-top:2px;">3-24 characters (letters, numbers, hyphens, underscores).</div>
+          </div>
+
+          <div>
+            <label style="font-size:11.5px; font-weight:600; color:var(--text-main); display:block; margin-bottom:4px;">Password</label>
+            <input type="password" id="vip-reg-password" class="compose-textarea" placeholder="At least 6 characters" minlength="6" required style="height:38px; margin-bottom:0; font-size:13px;">
+          </div>
+
+          <div>
+            <label style="font-size:11.5px; font-weight:600; color:var(--text-main); display:block; margin-bottom:4px;">Choose Avatar</label>
+            <select id="vip-reg-avatar" class="compose-textarea" style="height:38px; margin-bottom:0; font-size:12.5px; cursor:pointer;">
+              <option value="/static/animals/snow_leopard.jpg|Snow Leopard">Snow Leopard (Panthera uncia)</option>
+              <option value="/static/animals/bengal_tiger.jpg|Bengal Tiger">Bengal Tiger (Panthera tigris)</option>
+              <option value="/static/animals/lion.jpg|Lion">Lion (Panthera leo)</option>
+              <option value="/static/animals/black_panther.jpg|Black Panther">Black Panther</option>
+              <option value="/static/animals/cheetah.jpg|Cheetah">Cheetah (Acinonyx jubatus)</option>
+              <option value="/static/animals/gray_wolf.jpg|Gray Wolf">Gray Wolf (Canis lupus)</option>
+              <option value="/static/animals/golden_eagle.jpg|Golden Eagle">Golden Eagle (Aquila chrysaetos)</option>
+              <option value="/static/animals/harpy_eagle.jpg|Harpy Eagle">Harpy Eagle</option>
+              <option value="/static/animals/arctic_fox.jpg|Arctic Fox">Arctic Fox</option>
+              <option value="/static/animals/giant_panda.jpg|Giant Panda">Giant Panda</option>
+            </select>
+          </div>
+
+          <!-- Select Premium Feature -->
+          <div>
+            <label style="font-size:11.5px; font-weight:600; color:var(--text-main); display:block; margin-bottom:6px;">Select Feature &amp; Duration</label>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <label class="vip-plan-card" style="display:flex; align-items:center; justify-content:space-between; padding:10px 12px; background:var(--bg-form); border:1px solid var(--border-post); border-radius:var(--radius); cursor:pointer;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <input type="radio" name="vip-reg-feature" value="4" data-price="300" data-name="All-in-One VIP Pass" checked onchange="updateSelectedVipPlan()" style="cursor:pointer; accent-color:var(--accent);">
+                  <div>
+                    <div style="font-size:12.5px; font-weight:700; color:var(--text-main);">All-in-One VIP Pass (30 Days)</div>
+                    <div style="font-size:11px; color:var(--text-muted);">Identity Lock + 10-Day Private Rooms + Custom Group</div>
+                  </div>
+                </div>
+                <span style="font-size:11.5px; font-weight:700; color:var(--text-main); background:var(--bg-subtle); border:1px solid var(--border-post); padding:2px 8px; border-radius:4px; white-space:nowrap;">300 CHAT</span>
+              </label>
+
+              <label class="vip-plan-card" style="display:flex; align-items:center; justify-content:space-between; padding:10px 12px; background:var(--bg-form); border:1px solid var(--border-post); border-radius:var(--radius); cursor:pointer;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <input type="radio" name="vip-reg-feature" value="3" data-price="200" data-name="Custom Group & 10-Day Life" onchange="updateSelectedVipPlan()" style="cursor:pointer; accent-color:var(--accent);">
+                  <div>
+                    <div style="font-size:12.5px; font-weight:700; color:var(--text-main);">Custom Group Name &amp; 10-Day Life</div>
+                    <div style="font-size:11px; color:var(--text-muted);">Branded Group Name + Identity Lock</div>
+                  </div>
+                </div>
+                <span style="font-size:11.5px; font-weight:700; color:var(--text-main); background:var(--bg-subtle); border:1px solid var(--border-post); padding:2px 8px; border-radius:4px; white-space:nowrap;">200 CHAT</span>
+              </label>
+
+              <label class="vip-plan-card" style="display:flex; align-items:center; justify-content:space-between; padding:10px 12px; background:var(--bg-form); border:1px solid var(--border-post); border-radius:var(--radius); cursor:pointer;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <input type="radio" name="vip-reg-feature" value="2" data-price="150" data-name="10-Day Mutual Private Room" onchange="updateSelectedVipPlan()" style="cursor:pointer; accent-color:var(--accent);">
+                  <div>
+                    <div style="font-size:12.5px; font-weight:700; color:var(--text-main);">10-Day Mutual Private Room</div>
+                    <div style="font-size:11px; color:var(--text-muted);">1-on-1 Persistent Chat + Identity Lock</div>
+                  </div>
+                </div>
+                <span style="font-size:11.5px; font-weight:700; color:var(--text-main); background:var(--bg-subtle); border:1px solid var(--border-post); padding:2px 8px; border-radius:4px; white-space:nowrap;">150 CHAT</span>
+              </label>
+
+              <label class="vip-plan-card" style="display:flex; align-items:center; justify-content:space-between; padding:10px 12px; background:var(--bg-form); border:1px solid var(--border-post); border-radius:var(--radius); cursor:pointer;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <input type="radio" name="vip-reg-feature" value="1" data-price="50" data-name="Permanent Handle Lock" onchange="updateSelectedVipPlan()" style="cursor:pointer; accent-color:var(--accent);">
+                  <div>
+                    <div style="font-size:12.5px; font-weight:700; color:var(--text-main);">Permanent Handle Lock (30 Days)</div>
+                    <div style="font-size:11px; color:var(--text-muted);">Lock handle &amp; avatar across all networks</div>
+                  </div>
+                </div>
+                <span style="font-size:11.5px; font-weight:700; color:var(--text-main); background:var(--bg-subtle); border:1px solid var(--border-post); padding:2px 8px; border-radius:4px; white-space:nowrap;">50 CHAT</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Payment Verification Method -->
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+              <span style="font-size:11.5px; font-weight:600; color:var(--text-main);">Payment Verification</span>
+              <a href="javascript:void(0)" onclick="toggleManualTxHashInput()" style="font-size:11px; color:var(--accent); text-decoration:none;">
+                <span id="txt-toggle-tx-hash">Already paid? Enter Tx Hash</span>
+              </a>
+            </div>
+            <div id="vip-reg-manual-tx-box" style="display:none; margin-top:4px;">
+              <input type="text" id="vip-reg-tx-hash" class="compose-textarea" placeholder="Sepolia tx hash (0x... 66 chars) or wallet address" style="height:36px; font-size:11.5px; font-family:var(--font-mono); margin-bottom:0;" oninput="updateSelectedVipPlan()">
+            </div>
+          </div>
+
+          <div id="vip-reg-error" style="display:none; font-size:11.5px; color:#ef4444; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); border-radius:6px; padding:6px 10px;"></div>
+
+          <button type="submit" id="btn-submit-vip-register" class="btn-web3-action" style="width:100%; height:42px; font-weight:700; font-size:13px; margin-top:4px; display:inline-flex; align-items:center; justify-content:center; gap:8px;">
+            <span>🦊</span>
+            <span id="txt-vip-pay-submit">Pay 300 CHAT with MetaMask &amp; Create Account</span>
+          </button>
+        </form>
+
+        <div style="text-align:center; margin-top:12px; font-size:12px; color:var(--text-muted);">
+          Already have an account?
+          <a href="javascript:void(0)" onclick="switchVipAuthTab('login')" style="color:var(--accent); font-weight:700; text-decoration:none; margin-left:4px;">Log in here →</a>
+        </div>
+      </div>
+
+      <!-- Tab 4: Claim Free Coin -->
+      <div id="vip-tab-panel-claim" style="display:none;">
+        <div style="background:var(--bg-form, #141414); border:1px solid var(--border-post, #262626); border-radius:12px; padding:14px; margin-bottom:14px;">
+          <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+            <span style="font-size:20px;">🪙</span>
+            <div>
+              <div style="font-size:13.5px; font-weight:800; color:var(--text-main, #ffffff);">Free Testnet Tokens (CHAT)</div>
+              <div style="font-size:11px; color:var(--text-muted, #a1a1aa);">Sepolia Testnet • 100% Free • Treasury Faucet</div>
+            </div>
+          </div>
+          <p style="font-size:12px; color:var(--text-muted, #a1a1aa); margin:0 0 10px 0; line-height:1.45;">
+            Claim <strong>200 CHAT</strong> tokens straight from our treasury wallet onto your MetaMask address to unlock premium handles, custom avatars, and exclusive perks.
+          </p>
+
+          <div style="display:flex; flex-direction:column; gap:6px; font-size:11.5px; background:var(--bg-subtle, #1f1f1f); border-radius:8px; padding:8px 10px; border:1px solid var(--border-post, #262626);">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="color:var(--text-muted, #888888);">Token Contract:</span>
+              <a href="https://sepolia.etherscan.io/address/0x26A5cC4b78f2a7eaced456B15c3CeE383dD2F8C5" target="_blank" rel="noopener noreferrer" style="color:var(--accent, #3b82f6); font-family:var(--font-mono, monospace); font-weight:700; text-decoration:none; display:inline-flex; align-items:center; gap:3px;">
+                0x26A5...F8C5 ↗
+              </a>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="color:var(--text-muted, #888888);">Claim Amount:</span>
+              <span style="font-weight:700; color:#22c55e;">200 CHAT (Daily)</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="color:var(--text-muted, #888888);">Your CHAT Balance:</span>
+              <span id="faucet-user-chat-balance" style="font-weight:800; color:var(--text-main, #ffffff); font-family:var(--font-mono, monospace);">0 CHAT</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Wallet Connect / Address Input Form -->
+        <form onsubmit="submitFaucetClaim(event)" style="display:flex; flex-direction:column; gap:12px;">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+              <label style="font-size:11.5px; font-weight:600; color:var(--text-main); display:block;">Your Ethereum Wallet Address</label>
+              <button type="button" onclick="connectMetaMaskForFaucet()" style="background:transparent; border:none; color:var(--accent, #3b82f6); font-size:11.5px; font-weight:700; cursor:pointer; padding:0; display:inline-flex; align-items:center; gap:4px;">
+                <span>🦊 Auto-fill from MetaMask</span>
+              </button>
+            </div>
+            <input type="text" id="faucet-claim-wallet-input" class="compose-textarea" placeholder="0x..." required pattern="^0x[a-fA-F0-9]{40}$" style="height:38px; margin-bottom:0; font-size:12.5px; font-family:var(--font-mono, monospace);">
+          </div>
+
+          <div id="faucet-claim-status-msg" style="display:none; font-size:12px; border-radius:8px; padding:10px 12px; line-height:1.4;"></div>
+
+          <button type="submit" id="btn-submit-faucet-claim" class="btn-web3-action" style="width:100%; height:42px; font-weight:800; font-size:13px; margin-top:2px; display:inline-flex; align-items:center; justify-content:center; gap:8px;">
+            <span>⚡</span>
+            <span id="btn-submit-faucet-text">Claim 200 Free CHAT Tokens</span>
+          </button>
+        </form>
+
+        <!-- MetaMask Helper Actions -->
+        <div style="display:flex; gap:8px; margin-top:12px;">
+          <button type="button" onclick="addChatCoinToMetaMask()" class="btn-top" style="flex:1; padding:7px 10px; font-size:11.5px; font-weight:700; border-radius:8px; background:var(--bg-subtle); color:var(--text-main); border:1px solid var(--border-post); display:inline-flex; align-items:center; justify-content:center; gap:5px;">
+            <span>🦊</span>
+            <span>Add CHAT to MetaMask</span>
+          </button>
+          <a href="https://cloud.google.com/application/web3/faucet/ethereum/sepolia" target="_blank" rel="noopener noreferrer" class="btn-top" style="flex:1; padding:7px 10px; font-size:11.5px; font-weight:700; border-radius:8px; background:var(--bg-subtle); color:var(--text-main); border:1px solid var(--border-post); display:inline-flex; align-items:center; justify-content:center; gap:5px; text-decoration:none;">
+            <span>⛽</span>
+            <span>Get Sepolia ETH (Gas)</span>
+          </a>
+        </div>
+
+        <div style="text-align:center; margin-top:14px; font-size:12px; color:var(--text-muted);">
+          Ready to unlock perks?
+          <a href="javascript:void(0)" onclick="switchVipAuthTab('register')" style="color:var(--accent); font-weight:700; text-decoration:none; margin-left:4px;">Create Account with CHAT →</a>
+        </div>
+      </div>
+
+      <!-- Tab 3: My Premium -->
+      <div id="vip-tab-panel-status" style="display:none;">
+        <div style="background:var(--bg-form); border:1px solid var(--border-post); border-radius:14px; padding:16px; margin-bottom:16px; text-align:center;">
+          <img id="vip-card-avatar" src="/static/animals/snow_leopard.jpg" alt="Avatar" style="width:68px; height:68px; border-radius:50%; border:2px solid var(--border-post); object-fit:cover; margin-bottom:8px;">
+          <div style="font-size:16px; font-weight:800; color:var(--text-main); display:flex; align-items:center; justify-content:center; gap:6px;">
+            <span id="vip-card-handle">Member</span>
+            <span style="font-size:11px; background:var(--btn-submit); color:var(--btn-submit-text); font-weight:800; padding:1px 6px; border-radius:4px;">Premium</span>
+          </div>
+          <div style="font-size:11px; color:var(--text-muted); font-family:var(--font-mono); margin-top:2px;" id="vip-card-pid">vip_00000000</div>
+          <div style="margin-top:10px; display:inline-block; font-size:11.5px; padding:3px 12px; border-radius:12px; background:var(--bg-subtle); color:var(--text-main); font-weight:700; border:1px solid var(--border-post);" id="vip-card-expiry">
+            Active Premium
+          </div>
+        </div>
+
+        <div style="margin-bottom:16px;">
+          <div style="font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted); margin-bottom:8px;">
+            Active Perks
+          </div>
+          <div style="display:flex; flex-direction:column; gap:6px; font-size:12px; color:var(--text-main);">
+            <div style="background:var(--bg-form); border:1px solid var(--border-post); border-radius:8px; padding:8px 12px; display:flex; align-items:center; gap:8px;">
+              <span>👑</span>
+              <div><strong>Static Profile Lock:</strong> Persistent handle and animal DP across all network changes.</div>
+            </div>
+            <div style="background:var(--bg-form); border:1px solid var(--border-post); border-radius:8px; padding:8px 12px; display:flex; align-items:center; gap:8px;">
+              <span>✨</span>
+              <div><strong>Premium Badge:</strong> Displayed on every post and comment you share.</div>
+            </div>
+            <div style="background:var(--bg-form); border:1px solid var(--border-post); border-radius:8px; padding:8px 12px; display:flex; align-items:center; gap:8px;">
+              <span>🔒</span>
+              <div><strong>Persistent Rooms:</strong> Private rooms and groups remain active for 10-30 days.</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn-top" onclick="closeVipAuthModal()" style="flex:1;">Close</button>
+          <button type="button" class="btn-top" onclick="handleVipLogout()" style="background:transparent; border:1px solid rgba(239,68,68,0.4); color:#ef4444; padding:8px 14px; border-radius:8px; font-weight:600; cursor:pointer;">
+            Log Out
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
   <div id="modal-web3" class="modal-overlay" onclick="if(event.target === this) { closeWeb3Modal(); closeModals(); }">
     <div class="modal-content" style="max-width: 580px; max-height: 88vh; overflow-y: auto;">
       <div class="modal-header">
@@ -1478,7 +1761,7 @@
             <div style="flex:1;">
               <div style="font-weight:600; font-size:13px; color:var(--text-main); display:flex; align-items:center; gap:6px;">
                 <span>🔒 10-Day Mutual Private Room</span>
-                <span style="font-size:11px; font-weight:700; color:var(--text-main); background:rgba(245,158,11,0.15); padding:1px 6px; border-radius:4px;">150 CHAT</span>
+                <span style="font-size:11px; font-weight:700; color:var(--text-main); background:var(--bg-subtle); border:1px solid var(--border-post); padding:1px 6px; border-radius:4px;">150 CHAT</span>
               </div>
               <div style="font-size:11.5px; color:var(--text-muted); margin-top:3px; line-height:1.4;">
                 Both chat partners mutually agree; chat persists for 10 days and is never deleted on refresh or disconnect.
@@ -1493,7 +1776,7 @@
             <div style="flex:1;">
               <div style="font-weight:600; font-size:13px; color:var(--text-main); display:flex; align-items:center; gap:6px;">
                 <span>🏷️ Custom Group Name &amp; 10-Day Life</span>
-                <span id="feature-3-badge" style="font-size:11px; font-weight:700; color:var(--text-main); background:rgba(245,158,11,0.15); padding:1px 6px; border-radius:4px;">200 CHAT</span>
+                <span id="feature-3-badge" style="font-size:11px; font-weight:700; color:var(--text-main); background:var(--bg-subtle); border:1px solid var(--border-post); padding:1px 6px; border-radius:4px;">200 CHAT</span>
               </div>
               <div style="font-size:11.5px; color:var(--text-muted); margin-top:3px; line-height:1.4;">
                 Set a custom name for your group chat and preserve it for 10 days across all member disconnects.
@@ -1554,15 +1837,15 @@
         </button>
       </div>
 
-      <div style="background: var(--bg-subcard, #1e293b); border: 1px solid var(--border-subtle, #334155); border-radius: 12px; padding: 16px; margin-bottom: 16px;">
+      <div style="background: var(--bg-form); border: 1px solid var(--border-post); border-radius: 12px; padding: 16px; margin-bottom: 16px;">
         <div id="mm-modal-feature-title" style="font-size:15px; font-weight:700; color:var(--text-main); margin-bottom:4px;">Feature Name</div>
-        <div id="mm-modal-price" style="font-size:22px; font-weight:800; color:#f59e0b; margin-bottom:8px;">150 CHAT</div>
+        <div id="mm-modal-price" style="font-size:22px; font-weight:800; color:var(--text-main); margin-bottom:8px;">150 CHAT</div>
         <div style="font-size:11.5px; color:var(--text-muted); word-break:break-all;">
           Treasury: <span class="cell-mono" id="mm-modal-treasury">0x60971f...ea11</span>
         </div>
       </div>
 
-      <div id="mm-modal-status-box" style="margin-bottom:16px; padding:12px; background:rgba(59,130,246,0.1); border:1px solid rgba(59,130,246,0.25); border-radius:8px; font-size:12.5px; color:var(--text-main);">
+      <div id="mm-modal-status-box" style="margin-bottom:16px; padding:12px; background:var(--bg-subtle); border:1px solid var(--border-post); border-radius:8px; font-size:12.5px; color:var(--text-main);">
         <div style="display:flex; align-items:center; justify-content:center; gap:8px; margin-bottom:4px;">
           <span class="pulse-dot">●</span>
           <strong id="mm-modal-status-text">Direct payment opened in MetaMask</strong>
@@ -1571,14 +1854,11 @@
       </div>
 
       <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;">
-        <button type="button" class="btn-top" id="mm-modal-reopen-btn" style="background:#f59e0b; color:#000; font-weight:700; padding:11px; border-radius:8px; border:none; font-size:13.5px; width:100%; display:inline-flex; align-items:center; justify-content:center; gap:8px; cursor:pointer;">
+        <button type="button" class="btn-top" id="mm-modal-reopen-btn" style="background:var(--btn-submit); color:var(--btn-submit-text); font-weight:700; padding:11px; border-radius:8px; border:none; font-size:13.5px; width:100%; display:inline-flex; align-items:center; justify-content:center; gap:8px; cursor:pointer;">
           <span>🚀 Re-open MetaMask Payment</span>
         </button>
-        <button type="button" class="btn-top" id="mm-modal-eth-btn" style="background:transparent; border:1px solid rgba(59,130,246,0.4); color:var(--primary, #3b82f6); font-size:12px; padding:8px; border-radius:8px; cursor:pointer; display:none;">
+        <button type="button" class="btn-top" id="mm-modal-eth-btn" style="background:transparent; border:1px solid var(--border-post); color:var(--text-main); font-size:12px; padding:8px; border-radius:8px; cursor:pointer; display:none;">
           💎 Or Send via Sepolia ETH
-        </button>
-        <button type="button" class="btn-top" id="mm-modal-browser-btn" style="background:transparent; border:1px solid var(--border-medium, #475569); color:var(--text-muted); font-size:12px; padding:8px; border-radius:8px; cursor:pointer;">
-          🌐 Or Open inside MetaMask In-App Browser
         </button>
       </div>
 
@@ -1594,7 +1874,60 @@
     </div>
   </div>
 
-  <!-- Modal: Select Private Room for 10-Day Mutual Lock -->
+  <!-- Modal: MetaMask Install Prompt -->
+  <div id="modal-metamask-install" class="modal-overlay" onclick="if(event.target === this) closeModals()">
+    <div class="modal-content" style="max-width: 440px; padding: 22px; text-align: center; border-radius: var(--radius-lg, 16px);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <span style="font-weight:800; font-size:16px; display:inline-flex; align-items:center; gap:8px; color:var(--text-main);">
+          <span>🦊</span>
+          Connect MetaMask
+        </span>
+        <button class="modal-close-btn" onclick="closeModals()" aria-label="Close modal">
+          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-x"></use></svg>
+        </button>
+      </div>
+
+      <div style="background:var(--bg-form); border:1px solid var(--border-post); border-radius:12px; padding:14px; margin-bottom:16px; text-align:left;">
+        <div style="font-size:13.5px; font-weight:700; color:var(--text-main); margin-bottom:4px; display:flex; align-items:center; gap:6px;">
+          <span>⚠️</span>
+          <span>MetaMask Extension Not Detected</span>
+        </div>
+        <p style="font-size:12px; color:var(--text-muted); margin:0 0 10px 0; line-height:1.4;">
+          If you already have MetaMask installed on your desktop browser, check these quick fixes:
+        </p>
+        <ul style="font-size:11.5px; color:var(--text-muted); margin:0; padding-left:18px; line-height:1.55;">
+          <li><strong>Reload page:</strong> Browsers only inject extensions into tabs after a page refresh.</li>
+          <li><strong>Unlock wallet:</strong> Click the fox icon (🦊) in your toolbar and enter your password.</li>
+          <li><strong>Site permissions:</strong> In Chrome, click 🧩 (puzzle icon) &rarr; MetaMask &rarr; ensure Site Access is "On all sites".</li>
+          <li><strong>Incognito mode:</strong> Enable "Allow in Incognito" in browser extension settings if in private window.</li>
+        </ul>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;">
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+          <button type="button" class="btn-top" onclick="retryMetaMaskDetection()" style="background:var(--btn-submit); color:var(--btn-submit-text); font-weight:700; padding:10px; border-radius:8px; border:none; font-size:12.5px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
+            <span>⚡ Retry Connection</span>
+          </button>
+          <button type="button" class="btn-top" onclick="window.location.reload()" style="background:var(--bg-subtle); border:1px solid var(--border-post); color:var(--text-main); font-weight:700; padding:10px; border-radius:8px; font-size:12.5px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
+            <span>🔄 Reload Page</span>
+          </button>
+        </div>
+
+        <a id="btn-metamask-store-link" href="https://metamask.io/download/" target="_blank" rel="noopener noreferrer" class="btn-top" style="background:transparent; border:1px solid var(--border-post); color:var(--text-main); font-size:12px; padding:9px; border-radius:8px; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
+          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#icon-download"></use></svg>
+          <span id="txt-metamask-store-btn">Install MetaMask Extension / App</span>
+        </a>
+
+        <button type="button" class="btn-top" onclick="promptManualWalletEntry()" style="background:transparent; border:1px solid var(--border-post); color:var(--text-main); font-size:12px; padding:9px; border-radius:8px; cursor:pointer;">
+          Enter Wallet Address or Tx Hash Manually
+        </button>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end;">
+        <button type="button" class="btn-top" onclick="closeModals()">Close</button>
+      </div>
+    </div>
+  </div>
   <div id="modal-select-private-room" class="modal-overlay" onclick="if(event.target === this) closeModals()">
     <div class="modal-content" style="max-width: 480px; max-height: 85vh; display: flex; flex-direction: column;">
       <div class="modal-header">

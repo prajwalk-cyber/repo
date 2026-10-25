@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate"/>
+  <meta http-equiv="pragma" content="no-cache"/>
+  <meta http-equiv="expires" content="0"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"/>
+  <meta name="Description" content="Alchemia is a falling sand game that provides a relaxing and creative place to play with elements like sand, water, plant, and fire. Enjoy on your phone, tablet or computer, and share your creations with your friends!"/>
+  <meta name="mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-itunes-app" content="app-id=6757886943"/>
+  <meta name="msapplication-starturl" content="/"/>
+  <link rel="icon" type="image/svg+xml" href="/assets/afterclass-logo.svg?v=3"/>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=3"/>
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png?v=3"/>
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png?v=3"/>
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16x16.png?v=3"/>
+  <script src="/assets/game-telemetry.js" data-game="alchemia"></script>
+  <link rel="manifest" href="/assets/site.webmanifest"/>
+  <link rel="mask-icon" href="/assets/safari-pinned-tab.svg" color="#ccbcbc"/>
+  <meta name="msapplication-TileColor" content="#da532c"/>
+  <meta name="theme-color" content="#ccbcbc"/>
+  <title>Alchemia</title>
+  <link rel="manifest" href="/manifest.json"/>
+  <link href="https://fonts.googleapis.com/css?family=Inconsolata:wght@400;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="/fun/styles.css?v=6"/>
+  <link rel="stylesheet" href="/styles.css?v=6"/>
+  <script defer="defer" src="/main.be626b932cbb6e71b622.js"></script>
+  <style>
+    .btn-back-afterclass {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      z-index: 100;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 14px;
+      background-color: whitesmoke;
+      color: #111;
+      border: 1.5px solid gainsboro;
+      border-radius: 4px;
+      font-family: "Inconsolata", monospace;
+      font-size: 15px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+      transition: all 0.15s ease;
+      user-select: none;
+      white-space: nowrap;
+    }
+    .btn-back-afterclass:hover {
+      background-color: #000;
+      color: #fff;
+      border-color: #000;
+    }
+    #ui {
+      margin-top: 52px !important;
+      position: relative !important;
+      z-index: 10 !important;
+    }
+    /* Completely hide any Info button or link */
+    a[href*="/info/"],
+    a[href*="/info"],
+    #ui a[href*="info"],
+    #ui button[data-action="info"] {
+      display: none !important;
+    }
+    @media (max-width: 768px) {
+      html, body {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        height: 100dvh !important;
+        overflow: hidden !important;
+        overscroll-behavior: none !important;
+        touch-action: none !important;
+        -webkit-overflow-scrolling: auto !important;
+      }
+      #background {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        height: 100dvh !important;
+        overflow: hidden !important;
+        touch-action: none !important;
+      }
+      canvas, #sand-canvas, #fluid-canvas {
+        touch-action: none !important;
+        user-select: none !important;
+        -webkit-user-select: none !important;
+      }
+      #ui {
+        touch-action: manipulation;
+      }
+      .btn-back-afterclass {
+        top: max(8px, env(safe-area-inset-top));
+        left: max(8px, env(safe-area-inset-left));
+        padding: 5px 10px;
+        font-size: 13px;
+        white-space: nowrap;
+        z-index: 100;
+        touch-action: manipulation;
+      }
+      #ui {
+        margin-top: max(50px, calc(env(safe-area-inset-top) + 44px)) !important;
+        padding-top: 0 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="/" id="btn-back-afterclass" class="btn-back-afterclass" title="Back to Games">← Games</a>
+  <div id="background">
+    <div id="ui"></div>
+    <div id="fps"></div>
+    <canvas id="sand-canvas"></canvas>
+    <canvas id="fluid-canvas"></canvas>
+  </div>
+  <script>
+    (function() {
+      function positionGameButtons() {
+        var backBtn = document.getElementById("btn-back-afterclass");
+        var ui = document.getElementById("ui");
+        if (backBtn && ui) {
+          var rect = backBtn.getBoundingClientRect();
+          var safeTop = Math.max(50, Math.ceil(rect.bottom + 6));
+          ui.style.setProperty("margin-top", safeTop + "px", "important");
+        }
+      }
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", positionGameButtons);
+      } else {
+        positionGameButtons();
+      }
+      window.addEventListener("resize", positionGameButtons);
+      window.addEventListener("orientationchange", positionGameButtons);
+      setTimeout(positionGameButtons, 50);
+      setTimeout(positionGameButtons, 200);
+      setTimeout(positionGameButtons, 800);
+
+      // Mobile view only: prevent touch gestures from scrolling the page while playing
+      function preventMobileScroll(e) {
+        if (window.innerWidth <= 768) {
+          if (!e.target.closest('#ui') && !e.target.closest('.btn-back-afterclass')) {
+            if (e.cancelable) {
+              e.preventDefault();
+            }
+          }
+        }
+      }
+      document.addEventListener('touchmove', preventMobileScroll, { passive: false });
+
+      // Automatically strip Info button if dynamically mounted
+      function removeInfoButtons() {
+        var targets = document.querySelectorAll('a[href*="/info/"], a[href*="/info"], #ui a[href*="info"]');
+        for (var i = 0; i < targets.length; i++) {
+          targets[i].remove();
+        }
+        var btns = document.querySelectorAll('#ui button');
+        for (var j = 0; j < btns.length; j++) {
+          if ((btns[j].textContent || '').trim().toLowerCase() === 'info') {
+            var parentA = btns[j].closest('a');
+            if (parentA) {
+              parentA.remove();
+            } else {
+              btns[j].remove();
+            }
+          }
+        }
+      }
+      if (window.MutationObserver) {
+        var obs = new MutationObserver(removeInfoButtons);
+        obs.observe(document.body, { childList: true, subtree: true });
+      }
+      removeInfoButtons();
+      setTimeout(removeInfoButtons, 100);
+      setTimeout(removeInfoButtons, 500);
+      setTimeout(removeInfoButtons, 1500);
+    })();
+  </script>
+</body>
+</html>

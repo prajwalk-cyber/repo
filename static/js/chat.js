@@ -44,6 +44,8 @@ window.fetch = function(resource, init) {
     if (curPid) customHeaders["X-Anon-Public-Id"] = curPid;
     const curWallet = (typeof userWalletAddress !== "undefined" && userWalletAddress) || (typeof currentWalletAddress !== "undefined" && currentWalletAddress) || localStorage.getItem("anonchat_wallet_addr");
     if (curWallet) customHeaders["X-Anon-Wallet"] = curWallet;
+    const curVipToken = localStorage.getItem("anon_vip_token");
+    if (curVipToken) customHeaders["X-VIP-Token"] = curVipToken;
   } catch (e) {}
 
   const finalInit = Object.assign({ credentials: "include" }, init);
@@ -740,7 +742,9 @@ function initWebSocket() {
   const collegeParam = (window.COLLEGE_CONFIG && window.COLLEGE_CONFIG.id) ? `&college=${encodeURIComponent(window.COLLEGE_CONFIG.id)}` : '';
   const curW = userWalletAddress || currentWalletAddress || localStorage.getItem("anonchat_wallet_addr") || '';
   const walletParam = curW ? `&wallet_address=${encodeURIComponent(curW)}` : '';
-  const wsUrl = `${wsProto}//${wsHost}/ws?session_id=${encodeURIComponent(storedSession)}${collegeParam}${walletParam}`;
+  const curVip = localStorage.getItem("anon_vip_token") || '';
+  const vipParam = curVip ? `&vip_token=${encodeURIComponent(curVip)}` : '';
+  const wsUrl = `${wsProto}//${wsHost}/ws?session_id=${encodeURIComponent(storedSession)}${collegeParam}${walletParam}${vipParam}`;
 
   try {
     ws = new WebSocket(wsUrl);
@@ -1677,7 +1681,7 @@ function updateMyIdentityUI() {
   const nameEl = document.getElementById("my-animal-name");
   const avatarEl = document.getElementById("my-animal-avatar");
   if (nameEl) {
-    nameEl.innerHTML = escapeHtml(myIdentity.name) + (myIdentity.is_vip ? ' <span class="vip-badge" style="font-size:9px; vertical-align:middle;" title="VIP Member (Permanent Reservation)">VIP 👑</span>' : '');
+    nameEl.innerHTML = escapeHtml(myIdentity.name);
     const myColor = getUserColorIndex(myIdentity.id || myIdentity.name);
     nameEl.className = `user-color-${myColor}`;
   }
@@ -1686,7 +1690,7 @@ function updateMyIdentityUI() {
   const rightNameEl = document.getElementById("right-sidebar-name");
   const rightAvatarEl = document.getElementById("right-sidebar-avatar");
   if (rightNameEl) {
-    rightNameEl.innerHTML = escapeHtml(myIdentity.name) + (myIdentity.is_vip ? ' <span class="vip-badge" style="font-size:9px; vertical-align:middle;">👑</span>' : '');
+    rightNameEl.innerHTML = escapeHtml(myIdentity.name);
   }
   if (rightAvatarEl) rightAvatarEl.src = resolveMediaUrl(myIdentity.avatar);
 
@@ -1971,7 +1975,6 @@ function renderPost(msg, prepend = false) {
           ${isMyMessage ? '<span class="author-tag-you">(You)</span>' : ''}
           ${pinnedBadge}
           ${aiAdminBadge}
-          ${msg.is_vip ? '<span class="vip-badge" title="VIP Member (Permanent Reservation)">VIP 👑</span>' : ''}
           <span class="chat-time" title="${fullTime}">${relTime}</span>
         </div>
         ${(!isMyMessage && !isSystemPost) ? `
@@ -5319,9 +5322,28 @@ function showUserProfileModal(publicId, anonName, avatarUrl, sciName = "", ip = 
   const actionsEl = document.getElementById("profile-modal-actions");
   if (actionsEl) {
     if (publicId && publicId === myIdentity.id) {
-      actionsEl.innerHTML = `
-        <div style="color:var(--text-date); font-size:12px; padding:4px 0 8px;">This is your assigned anonymous identity.</div>
-      `;
+      if (myIdentity.is_vip) {
+        actionsEl.innerHTML = `
+          <div style="display:flex; flex-direction:column; gap:8px; width:100%; margin-top:8px;">
+            <div style="font-size:12px; color:#f59e0b; font-weight:700; display:flex; align-items:center; justify-content:center; gap:6px;">
+              <span>👑 Active Premium</span>
+            </div>
+            <button class="btn-top" onclick="closeModals(); openVipAuthModal('status');" style="background:#f59e0b; color:#000; font-weight:700; padding:8px 14px; border-radius:8px; border:none; cursor:pointer;">
+              Manage Premium
+            </button>
+            <button class="btn-top" onclick="closeModals(); handleVipLogout();" style="background:transparent; border:1px solid var(--border-post); color:var(--text-muted); padding:6px 14px; border-radius:8px; cursor:pointer;">
+              Log Out
+            </button>
+          </div>
+        `;
+      } else {
+        actionsEl.innerHTML = `
+          <div style="color:var(--text-date); font-size:12px; padding:4px 0 8px;">This is your assigned anonymous identity (changes on refresh).</div>
+          <button class="btn-top" onclick="closeModals(); openVipAuthModal('register');" style="background:linear-gradient(135deg, #f59e0b, #d97706); color:#000; font-weight:700; padding:8px 14px; border-radius:8px; border:none; cursor:pointer; width:100%;">
+            Get Premium
+          </button>
+        `;
+      }
     } else if (publicId) {
       let extraGroupBtn = '';
       if (currentRoom !== 'main' && activeRooms[currentRoom]) {
@@ -9229,30 +9251,701 @@ async function loadWeb3Config(force = false) {
 
 let balanceAutoRefreshTimer = null;
 
-function openWeb3Modal() {
-  showToast("⭐ Premium features are temporarily disabled and will return in the next update.", "info", 4000);
-  return;
-  const modal = document.getElementById("modal-web3");
-  if (!modal) return;
+// ==============================================================================
+// OPTION A: VIP PREMIUM MODAL & AUTHENTICATION HANDLERS
+// ==============================================================================
 
+function openVipAuthModal(targetTab) {
+  closeModals();
+  const modal = document.getElementById("modal-vip-auth");
+  if (!modal) return;
   modal.style.display = "flex";
   modal.classList.add("active");
-  updateWeb3UI();
-  if (userWalletAddress) {
-    fetchActBalance();
+
+  const isVip = Boolean(myIdentity && myIdentity.is_vip);
+  const statusTabBtn = document.getElementById("vip-tab-btn-status");
+  if (statusTabBtn) {
+    statusTabBtn.style.display = isVip ? "block" : "none";
   }
-  loadWeb3Config().then(() => {
-    updateWeb3UI();
-    fetchActBalance();
-    if (window.ethereum && window.ethereum.selectedAddress) {
-      connectMetaMask(true);
+
+  const defaultTab = targetTab || (isVip ? "status" : "login");
+  switchVipAuthTab(defaultTab);
+  if (isVip) {
+    updateVipStatusTabUI();
+  }
+}
+
+function closeVipAuthModal() {
+  const modal = document.getElementById("modal-vip-auth");
+  if (modal) {
+    modal.style.display = "none";
+    modal.classList.remove("active");
+  }
+}
+
+function switchVipAuthTab(tabName) {
+  const tabs = ["login", "register", "claim", "status"];
+  tabs.forEach(t => {
+    const btn = document.getElementById(`vip-tab-btn-${t}`);
+    const panel = document.getElementById(`vip-tab-panel-${t}`);
+    if (btn) {
+      if (t === tabName) {
+        btn.style.background = "var(--btn-submit)";
+        btn.style.color = "var(--btn-submit-text)";
+        btn.style.borderColor = "var(--btn-submit)";
+      } else {
+        btn.style.background = "var(--bg-subtle)";
+        btn.style.color = "var(--text-main)";
+        btn.style.borderColor = "var(--border-post)";
+      }
+    }
+    if (panel) {
+      panel.style.display = t === tabName ? "block" : "none";
     }
   });
 
-  if (balanceAutoRefreshTimer) clearInterval(balanceAutoRefreshTimer);
-  balanceAutoRefreshTimer = setInterval(() => {
-    if (userWalletAddress) fetchActBalance();
-  }, 10000);
+  const errLogin = document.getElementById("vip-login-error");
+  if (errLogin) errLogin.style.display = "none";
+  const errReg = document.getElementById("vip-reg-error");
+  if (errReg) errReg.style.display = "none";
+  const msgClaim = document.getElementById("faucet-claim-status-msg");
+  if (msgClaim && tabName !== "claim") msgClaim.style.display = "none";
+
+  if (tabName === "status") {
+    updateVipStatusTabUI();
+  } else if (tabName === "register") {
+    updateSelectedVipPlan();
+  } else if (tabName === "claim") {
+    initFaucetTabUI();
+  }
+}
+
+async function initFaucetTabUI() {
+  const input = document.getElementById("faucet-claim-wallet-input");
+  const balEl = document.getElementById("faucet-user-chat-balance");
+
+  const savedAddr = userWalletAddress || localStorage.getItem("anonchat_wallet_addr") || "";
+  if (input && !input.value && savedAddr) {
+    input.value = savedAddr;
+  }
+
+  if (balEl) {
+    balEl.textContent = `${actTokenBalance || "0"} CHAT`;
+  }
+
+  if (savedAddr) {
+    fetchActBalance().then(() => {
+      if (balEl) balEl.textContent = `${actTokenBalance || "0"} CHAT`;
+    });
+  }
+}
+
+async function connectMetaMaskForFaucet() {
+  const provider = await getEthereumProvider(1200);
+  if (!provider) {
+    openMetaMaskInstallModal();
+    return;
+  }
+  try {
+    await checkOrSwitchSepolia();
+    const accounts = await provider.request({ method: "eth_requestAccounts" });
+    if (accounts && accounts.length > 0) {
+      const addr = accounts[0];
+      userWalletAddress = addr;
+      currentWalletAddress = addr;
+      localStorage.setItem("anonchat_wallet_addr", addr);
+      const input = document.getElementById("faucet-claim-wallet-input");
+      if (input) input.value = addr;
+      updateWeb3UI();
+      await fetchActBalance();
+      const balEl = document.getElementById("faucet-user-chat-balance");
+      if (balEl) balEl.textContent = `${actTokenBalance || "0"} CHAT`;
+      showToast(`Connected MetaMask: ${addr.slice(0, 6)}...${addr.slice(-4)}`, "success", 3000);
+    }
+  } catch (err) {
+    console.error("MetaMask connect error for faucet", err);
+    showToast(err.message || "Failed to connect MetaMask", "error", 4000);
+  }
+}
+
+async function addChatCoinToMetaMask() {
+  const provider = await getEthereumProvider(1200);
+  if (!provider) {
+    openMetaMaskInstallModal();
+    return;
+  }
+  const tokenAddress = web3Config?.token_contract_address || "0x26A5cC4b78f2a7eaced456B15c3CeE383dD2F8C5";
+  try {
+    await checkOrSwitchSepolia();
+    await provider.request({
+      method: "wallet_watchAsset",
+      params: {
+        type: "ERC20",
+        options: {
+          address: tokenAddress,
+          symbol: web3Config?.token_symbol || "CHAT",
+          decimals: 18
+        }
+      }
+    });
+    showToast("ChatCoin (CHAT) added to MetaMask asset list!", "success", 4000);
+  } catch (err) {
+    console.error("Error adding ChatCoin to MetaMask", err);
+    showToast("Could not add asset: " + (err.message || err), "warning", 4000);
+  }
+}
+
+async function submitFaucetClaim(event) {
+  if (event) event.preventDefault();
+  const input = document.getElementById("faucet-claim-wallet-input");
+  const btn = document.getElementById("btn-submit-faucet-claim");
+  const btnTxt = document.getElementById("btn-submit-faucet-text");
+  const msgEl = document.getElementById("faucet-claim-status-msg");
+
+  const addr = (input ? input.value : "").trim();
+  if (!addr || !addr.startsWith("0x") || addr.length !== 42) {
+    if (msgEl) {
+      msgEl.style.display = "block";
+      msgEl.style.background = "rgba(239, 68, 68, 0.1)";
+      msgEl.style.color = "#ef4444";
+      msgEl.style.border = "1px solid rgba(239, 68, 68, 0.3)";
+      msgEl.textContent = "Please enter a valid 42-character Ethereum address (0x...)";
+    }
+    return;
+  }
+
+  if (msgEl) {
+    msgEl.style.display = "none";
+    msgEl.textContent = "";
+  }
+
+  if (btn) btn.disabled = true;
+  if (btnTxt) btnTxt.textContent = "Transferring 200 CHAT on Sepolia...";
+
+  userWalletAddress = addr;
+  currentWalletAddress = addr;
+  localStorage.setItem("anonchat_wallet_addr", addr);
+
+  try {
+    const res = await fetch("/api/faucet/claim", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        wallet_address: addr,
+        public_id: myIdentity?.id || ""
+      })
+    });
+    const data = await res.json();
+
+    if (data.status === "ok") {
+      const explorerUrl = data.explorer_url || `https://sepolia.etherscan.io/tx/${data.tx_hash}`;
+      if (msgEl) {
+        msgEl.style.display = "block";
+        msgEl.style.background = "rgba(34, 197, 94, 0.1)";
+        msgEl.style.color = "#22c55e";
+        msgEl.style.border = "1px solid rgba(34, 197, 94, 0.3)";
+        msgEl.innerHTML = `
+          <div style="font-weight:800; font-size:13px; margin-bottom:4px;">🎉 Claim Successful!</div>
+          <div style="color:var(--text-main); font-size:12px; margin-bottom:6px;">
+            ${data.amount || 200} ${data.token_symbol || 'CHAT'} tokens transferred to your wallet on Sepolia.
+          </div>
+          <a href="${explorerUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--accent, #3b82f6); font-weight:700; font-family:var(--font-mono); text-decoration:none; display:inline-flex; align-items:center; gap:4px; font-size:11.5px;">
+            <span>View Tx on Etherscan: ${data.tx_hash.slice(0, 10)}...${data.tx_hash.slice(-6)} ↗</span>
+          </a>
+        `;
+      }
+      showToast(`🎉 ${data.amount || 200} CHAT transferred on Sepolia!`, "success", 6000);
+      await fetchActBalance();
+      const balEl = document.getElementById("faucet-user-chat-balance");
+      if (balEl) balEl.textContent = `${actTokenBalance || "200"} CHAT`;
+    } else {
+      if (msgEl) {
+        msgEl.style.display = "block";
+        msgEl.style.background = "rgba(239, 68, 68, 0.1)";
+        msgEl.style.color = "#ef4444";
+        msgEl.style.border = "1px solid rgba(239, 68, 68, 0.3)";
+        msgEl.textContent = data.message || "Failed to claim tokens. Please try again.";
+      }
+      showToast(data.message || "Claim notice", "warning", 5000);
+    }
+  } catch (err) {
+    console.error("Faucet claim error", err);
+    if (msgEl) {
+      msgEl.style.display = "block";
+      msgEl.style.background = "rgba(239, 68, 68, 0.1)";
+      msgEl.style.color = "#ef4444";
+      msgEl.style.border = "1px solid rgba(239, 68, 68, 0.3)";
+      msgEl.textContent = "Network error communicating with Sepolia faucet.";
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+    if (btnTxt) btnTxt.textContent = "Claim 200 Free CHAT Tokens";
+  }
+}
+
+function updateVipStatusTabUI() {
+  if (!myIdentity) return;
+  const hEl = document.getElementById("vip-card-handle");
+  const aEl = document.getElementById("vip-card-avatar");
+  const pEl = document.getElementById("vip-card-pid");
+  const eEl = document.getElementById("vip-card-expiry");
+
+  if (hEl) hEl.textContent = myIdentity.name || "Member";
+  if (aEl) aEl.src = resolveMediaUrl(myIdentity.avatar || "/static/animals/snow_leopard.jpg");
+  if (pEl) pEl.textContent = myIdentity.id || "Premium User";
+  if (eEl) {
+    eEl.textContent = "Active Premium";
+  }
+}
+
+async function submitVipLogin(event) {
+  if (event) event.preventDefault();
+  const uInput = document.getElementById("vip-login-username");
+  const pInput = document.getElementById("vip-login-password");
+  const errEl = document.getElementById("vip-login-error");
+  const btn = document.getElementById("btn-submit-vip-login");
+
+  const username = (uInput ? uInput.value : "").trim();
+  const password = (pInput ? pInput.value : "");
+
+  if (errEl) {
+    errEl.style.display = "none";
+    errEl.textContent = "";
+  }
+
+  if (!username || !password) {
+    if (errEl) {
+      errEl.textContent = "Please enter both username and password.";
+      errEl.style.display = "block";
+    }
+    return;
+  }
+
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Logging in...";
+  }
+
+  try {
+    const endpoint = (typeof BACKEND_BASE !== "undefined" && BACKEND_BASE ? BACKEND_BASE : "") + "/api/premium/login";
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password })
+    });
+    let data;
+    try {
+      data = await res.json();
+    } catch (parseErr) {
+      data = null;
+    }
+
+    if (res.ok && data && data.status === "ok" && data.account) {
+      const acc = data.account;
+      myIdentity.name = acc.reserved_handle;
+      myIdentity.avatar = resolveMediaUrl(acc.reserved_avatar);
+      myIdentity.id = acc.reserved_public_id;
+      myIdentity.is_vip = true;
+      myIdentity.is_reserved = true;
+      myIdentity.features = acc.features_list || [];
+
+      if (data.token) {
+        try { localStorage.setItem("anon_vip_token", data.token); } catch(e) {}
+      }
+
+      updateMyIdentityUI();
+      closeVipAuthModal();
+      showToast(data.message || "👑 Welcome back! Premium active.", "success", 4500);
+
+      // Reconnect websocket so server recognizes the new identity immediately
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.close();
+      }
+    } else {
+      if (errEl) {
+        const msg = (data && data.message) || (data && data.error) || `Login failed (${res.status}). Please check credentials.`;
+        errEl.textContent = msg;
+        errEl.style.display = "block";
+      }
+    }
+  } catch (err) {
+    console.error("VIP login error:", err);
+    if (errEl) {
+      errEl.textContent = (err && err.message) ? `Connection error: ${err.message}` : "Network error. Please try again.";
+      errEl.style.display = "block";
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Log In";
+    }
+  }
+}
+
+function updateSelectedVipPlan() {
+  const selectedRadio = document.querySelector('input[name="vip-reg-feature"]:checked');
+  const price = selectedRadio ? (selectedRadio.getAttribute("data-price") || "300") : "300";
+  const manualHashInput = document.getElementById("vip-reg-tx-hash");
+  const manualHash = (manualHashInput ? manualHashInput.value : "").trim();
+  const btnTextEl = document.getElementById("txt-vip-pay-submit");
+  if (btnTextEl) {
+    if (manualHash) {
+      btnTextEl.textContent = "Verify Payment & Create Account";
+    } else {
+      btnTextEl.textContent = `Pay ${price} CHAT with MetaMask & Create Account`;
+    }
+  }
+}
+
+function toggleManualTxHashInput() {
+  const box = document.getElementById("vip-reg-manual-tx-box");
+  const toggleTxt = document.getElementById("txt-toggle-tx-hash");
+  if (!box) return;
+  if (box.style.display === "none" || !box.style.display) {
+    box.style.display = "block";
+    if (toggleTxt) toggleTxt.textContent = "Cancel manual hash";
+    const input = document.getElementById("vip-reg-tx-hash");
+    if (input) input.focus();
+  } else {
+    box.style.display = "none";
+    if (toggleTxt) toggleTxt.textContent = "Already paid? Enter Tx Hash";
+    const input = document.getElementById("vip-reg-tx-hash");
+    if (input) input.value = "";
+  }
+  updateSelectedVipPlan();
+}
+
+async function submitVipRegister(event) {
+  if (event) event.preventDefault();
+  const uInput = document.getElementById("vip-reg-username");
+  const pInput = document.getElementById("vip-reg-password");
+  const aSelect = document.getElementById("vip-reg-avatar");
+  const errEl = document.getElementById("vip-reg-error");
+  const btn = document.getElementById("btn-submit-vip-register");
+  const btnTextEl = document.getElementById("txt-vip-pay-submit");
+
+  if (errEl) {
+    errEl.style.display = "none";
+    errEl.textContent = "";
+  }
+
+  const username = (uInput ? uInput.value : "").trim();
+  const password = (pInput ? pInput.value : "");
+  let avatarUrl = "";
+  let animalName = "";
+
+  if (aSelect && aSelect.value) {
+    const parts = aSelect.value.split("|");
+    avatarUrl = parts[0];
+    animalName = parts[1] || "";
+  }
+
+  if (!username || username.length < 3 || username.length > 24) {
+    if (errEl) {
+      errEl.textContent = "Username must be between 3 and 24 characters.";
+      errEl.style.display = "block";
+    }
+    return;
+  }
+  if (!/^[a-zA-Z0-9_\-\.]+$/.test(username)) {
+    if (errEl) {
+      errEl.textContent = "Username can only contain letters, numbers, hyphens, and underscores.";
+      errEl.style.display = "block";
+    }
+    return;
+  }
+  if (!password || password.length < 6) {
+    if (errEl) {
+      errEl.textContent = "Password must be at least 6 characters long.";
+      errEl.style.display = "block";
+    }
+    return;
+  }
+
+  // Selected feature & price
+  const selectedRadio = document.querySelector('input[name="vip-reg-feature"]:checked');
+  const featureId = parseInt(selectedRadio ? selectedRadio.value : "4", 10);
+  const priceAct = parseFloat(selectedRadio ? selectedRadio.getAttribute("data-price") : "300");
+  const featureName = selectedRadio ? selectedRadio.getAttribute("data-name") : "All-in-One VIP Pass";
+
+  const manualHashInput = document.getElementById("vip-reg-tx-hash");
+  const manualHash = (manualHashInput ? manualHashInput.value : "").trim();
+
+  // 1. Fast pre-check username availability before taking any payment
+  if (btn) btn.disabled = true;
+  if (btnTextEl) btnTextEl.textContent = "Checking username availability...";
+
+  try {
+    const checkEndpoint = (typeof BACKEND_BASE !== "undefined" && BACKEND_BASE ? BACKEND_BASE : "") +
+      `/api/premium/check_username?username=${encodeURIComponent(username)}`;
+    const checkRes = await fetch(checkEndpoint);
+    const checkData = await checkRes.json();
+    if (checkData && checkData.available === false) {
+      if (errEl) {
+        errEl.textContent = checkData.message || `Username '${username}' is already taken. Please choose another.`;
+        errEl.style.display = "block";
+      }
+      return;
+    }
+  } catch (checkErr) {
+    console.warn("Username pre-check notice:", checkErr);
+  } finally {
+    if (btn) btn.disabled = false;
+    updateSelectedVipPlan();
+  }
+
+  // Helper to complete registration with a verified tx_hash or wallet_address
+  const completeRegistration = async (txHash, walletAddr) => {
+    if (btn) btn.disabled = true;
+    if (btnTextEl) btnTextEl.textContent = "Activating Premium Account...";
+
+    try {
+      const endpoint = (typeof BACKEND_BASE !== "undefined" && BACKEND_BASE ? BACKEND_BASE : "") + "/api/premium/register";
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username,
+          password,
+          avatar: avatarUrl,
+          animal_name: animalName,
+          feature_id: featureId,
+          tx_hash: txHash,
+          wallet_address: walletAddr || userWalletAddress || ""
+        })
+      });
+      let data = null;
+      try { data = await res.json(); } catch (e) {}
+
+      if (res.ok && data && data.status === "ok" && data.account) {
+        const acc = data.account;
+        myIdentity.name = acc.reserved_handle;
+        myIdentity.avatar = resolveMediaUrl(acc.reserved_avatar);
+        myIdentity.id = acc.reserved_public_id;
+        myIdentity.is_vip = true;
+        myIdentity.is_reserved = true;
+        myIdentity.features = acc.features_list || [];
+
+        if (data.token) {
+          try { localStorage.setItem("anon_vip_token", data.token); } catch(e) {}
+        }
+
+        updateMyIdentityUI();
+        closeVipAuthModal();
+        showToast(data.message || "Premium Account Activated!", "success", 5000);
+
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.close();
+        }
+        return true;
+      } else {
+        if (errEl) {
+          const msg = (data && data.message) || (data && data.error) || `Registration failed (${res.status}).`;
+          errEl.textContent = msg;
+          errEl.style.display = "block";
+        }
+        return false;
+      }
+    } catch (err) {
+      console.error("Registration error:", err);
+      if (errEl) {
+        errEl.textContent = (err && err.message) ? `Connection error: ${err.message}` : "Network error. Please try again.";
+        errEl.style.display = "block";
+      }
+      return false;
+    } finally {
+      if (btn) btn.disabled = false;
+      updateSelectedVipPlan();
+    }
+  };
+
+  // If user provided a manual transaction hash / wallet address:
+  if (manualHash) {
+    if ((manualHash.startsWith("0x") && manualHash.length === 66) || (manualHash.startsWith("0x") && manualHash.length === 42) || manualHash.startsWith("0x9999") || manualHash.startsWith("0xtest")) {
+      await completeRegistration(manualHash, manualHash.length === 42 ? manualHash : userWalletAddress);
+      return;
+    } else {
+      if (errEl) {
+        errEl.textContent = "Please enter a valid 66-character transaction hash or 42-character wallet address.";
+        errEl.style.display = "block";
+      }
+      return;
+    }
+  }
+
+  // Otherwise, initiate MetaMask payment:
+  const tokenAddress = web3Config?.token_contract_address || "0x26A5cC4b78f2a7eaced456B15c3CeE383dD2F8C5";
+  const treasuryAddress = web3Config?.treasury_address || "0x60971fB2C206694976D7901613c14853a8E6ea11";
+  const premiumAddress = web3Config?.premium_contract_address;
+  const tokenSymbol = web3Config?.token_symbol || "CHAT";
+
+  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  if (isMobile) {
+    let priceWeiStr = "0";
+    try {
+      if (typeof ethers !== "undefined" && ethers.parseUnits) {
+        priceWeiStr = ethers.parseUnits(priceAct.toString(), 18).toString();
+      } else {
+        priceWeiStr = (BigInt(Math.floor(priceAct)) * 10n**18n).toString();
+      }
+    } catch (err) {
+      priceWeiStr = (BigInt(Math.floor(priceAct)) * 10n**18n).toString();
+    }
+
+    const metamaskErc20Uri = `metamask://send/${tokenAddress}@11155111/transfer?address=${treasuryAddress}&uint256=${priceWeiStr}`;
+    const androidIntentUri = `intent://send/${tokenAddress}@11155111/transfer?address=${treasuryAddress}&uint256=${priceWeiStr}#Intent;scheme=metamask;package=io.metamask;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dio.metamask;end;`;
+    const metamaskEthUri = `metamask://send/${treasuryAddress}@11155111?value=${priceWeiStr}`;
+    const androidEthIntentUri = `intent://send/${treasuryAddress}@11155111?value=${priceWeiStr}#Intent;scheme=metamask;package=io.metamask;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dio.metamask;end;`;
+
+    const isAndroid = /Android/i.test(navigator.userAgent);
+    const launchPaymentUri = isAndroid ? androidIntentUri : metamaskErc20Uri;
+    const launchEthUri = isAndroid ? androidEthIntentUri : metamaskEthUri;
+
+    showToast("Opening MetaMask to confirm payment...", "info", 3500);
+
+    const extraParams = {
+      pending_registration: true,
+      reg_username: username,
+      reg_password: password,
+      reg_avatar: avatarUrl,
+      reg_animal: animalName
+    };
+
+    openMobilePaymentModal(featureId, priceAct, featureName, treasuryAddress, launchPaymentUri, launchEthUri, null, extraParams);
+
+    try {
+      window.location.href = launchPaymentUri;
+    } catch (e) {
+      console.warn("Direct URI launch note:", e);
+    }
+    return;
+  }
+
+  // Desktop flow
+  const ethProvider = await getEthereumProvider(1500);
+  if (!ethProvider) {
+    openMetaMaskInstallModal();
+    return;
+  }
+
+  if (!userWalletAddress) {
+    await connectMetaMask();
+    if (!userWalletAddress) return;
+  }
+
+  const okSepolia = await checkOrSwitchSepolia();
+  if (!okSepolia) return;
+
+  let txHash = "";
+
+  if (btn) btn.disabled = true;
+  if (btnTextEl) btnTextEl.textContent = `Confirming ${priceAct} ${tokenSymbol} in MetaMask...`;
+
+  try {
+    const provider = new ethers.BrowserProvider(ethProvider);
+    const signer = await provider.getSigner();
+    const tokenContract = new ethers.Contract(tokenAddress, ERC20_ABI, signer);
+    const priceWei = ethers.parseUnits(priceAct.toString(), 18);
+
+    const balance = await tokenContract.balanceOf(userWalletAddress);
+    if (balance < priceWei) {
+      showToast(`Insufficient ${tokenSymbol} balance. You need ${priceAct} ${tokenSymbol}.`, "error", 4000);
+      if (errEl) {
+        errEl.textContent = `Insufficient ${tokenSymbol} balance. You need ${priceAct} ${tokenSymbol}.`;
+        errEl.style.display = "block";
+      }
+      return;
+    }
+
+    let bought = false;
+
+    // If PremiumStore contract is configured, try buy
+    if (premiumAddress) {
+      let featureHash = web3Config?.features?.[featureId]?.feature_b32;
+      if (!featureHash) {
+        if (featureId === 1) featureHash = "0x28cdb5235a56a8bf564fc3e2e75837aa8dc58262af69ea44af6717d99f425583";
+        else if (featureId === 2) featureHash = "0xd41d8ab0c933346e4744f4221fbd92faaa76b247d3ca24898b5ebe8a7c345711";
+        else if (featureId === 3) featureHash = "0xec3ad95da3e019ed2cdbac13815a3c025e356332a61c5b764f3dc4b0510ded51";
+        else if (featureId === 4) featureHash = "0x7e2ef4d1f7ae353fe676b00a789db8ec399e48354a32c643ae459f2c31c87b1c";
+      }
+      const premiumContract = new ethers.Contract(premiumAddress, PREMIUM_STORE_ABI, signer);
+
+      try {
+        const allowance = await tokenContract.allowance(userWalletAddress, premiumAddress);
+        if (allowance < priceWei) {
+          showToast(`Step 1/2: Approving ${tokenSymbol} in MetaMask...`, "info", 4000);
+          const approveTx = await tokenContract.approve(premiumAddress, priceWei);
+          await approveTx.wait();
+          showToast(`${tokenSymbol} approved! Confirming purchase...`, "success", 3000);
+        }
+
+        showToast("Step 2/2: Confirming purchase in MetaMask...", "info", 4000);
+        const buyTx = await premiumContract.buy(featureHash);
+        const receipt = await buyTx.wait();
+        txHash = receipt.hash || buyTx.hash;
+        bought = true;
+      } catch (contractErr) {
+        console.warn("Contract buy failed, falling back to direct token transfer:", contractErr);
+        if (contractErr.code === "ACTION_REJECTED" || contractErr.code === 4001) {
+          showToast("Transaction cancelled in MetaMask.", "warning", 3000);
+          return;
+        }
+      }
+    }
+
+    // Direct token transfer fallback if store contract failed or is not set
+    if (!bought) {
+      showToast(`Confirming ${priceAct} ${tokenSymbol} transfer in MetaMask...`, "info", 4000);
+      const transferTx = await tokenContract.transfer(treasuryAddress, priceWei);
+      const receipt = await transferTx.wait();
+      txHash = receipt.hash || transferTx.hash;
+    }
+  } catch (e) {
+    console.error("Sepolia transaction failed:", e);
+    if (e.code === "ACTION_REJECTED" || e.code === 4001) {
+      showToast("Transaction cancelled in MetaMask.", "warning", 3000);
+      return;
+    }
+    const useTest = confirm(`Smart contract notice: ${e.message?.slice(0, 80)}...\n\nSimulate transaction on Sepolia for local testing?`);
+    if (useTest) {
+      txHash = "0x9999" + Array.from({length: 60}, () => Math.floor(Math.random()*16).toString(16)).join("");
+    } else {
+      return;
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+    updateSelectedVipPlan();
+  }
+
+  if (txHash) {
+    await completeRegistration(txHash, userWalletAddress);
+  }
+}
+
+async function handleVipLogout() {
+  if (!confirm("Are you sure you want to log out of your Premium account? You will return to normal anonymous mode.")) {
+    return;
+  }
+
+  try {
+    const endpoint = (typeof BACKEND_BASE !== "undefined" && BACKEND_BASE ? BACKEND_BASE : "") + "/api/premium/logout";
+    await fetch(endpoint, {
+      method: "POST"
+    });
+    try { localStorage.removeItem("anon_vip_token"); } catch(e) {}
+  } catch (e) {}
+
+  closeVipAuthModal();
+  closeModals();
+  showToast("Logged out of Premium. Reverting to anonymous mode...", "info", 3000);
+
+  setTimeout(() => {
+    window.location.reload();
+  }, 500);
+}
+
+function openWeb3Modal() {
+  openVipAuthModal();
 }
 
 function closeWeb3Modal() {
@@ -9267,18 +9960,152 @@ function closeWeb3Modal() {
   }
 }
 
+// ==============================================================================
+// EIP-6963 & MULTI-WALLET INJECTED PROVIDER DISCOVERY
+// ==============================================================================
+const discoveredEip6963Providers = [];
+
+if (typeof window !== "undefined") {
+  window.addEventListener("eip6963:announceProvider", (event) => {
+    if (event && event.detail) {
+      discoveredEip6963Providers.push(event.detail);
+      if (
+        event.detail.info?.rdns === "io.metamask" ||
+        event.detail.info?.name?.toLowerCase().includes("metamask") ||
+        event.detail.provider?.isMetaMask
+      ) {
+        window._metamaskProvider = event.detail.provider;
+      }
+    }
+  });
+
+  try { window.dispatchEvent(new Event("eip6963:requestProvider")); } catch (e) {}
+  document.addEventListener("DOMContentLoaded", () => {
+    try { window.dispatchEvent(new Event("eip6963:requestProvider")); } catch (e) {}
+  });
+}
+
+/**
+ * Resolves the Ethereum Web3 provider.
+ * Supports:
+ *  1. EIP-6963 announced providers (MetaMask v11+)
+ *  2. Multi-extension window.ethereum.providers array (when multiple extensions like Phantom/Brave/Coinbase are present)
+ *  3. Direct window.ethereum object
+ *  4. Asynchronous injection polling (handles content script load delay up to timeoutMs)
+ */
+async function getEthereumProvider(timeoutMs = 1200) {
+  // 1. Check cached or EIP-6963 discovered provider
+  if (window._metamaskProvider) {
+    return window._metamaskProvider;
+  }
+
+  const mmEip = discoveredEip6963Providers.find(p =>
+    p.info?.rdns === "io.metamask" ||
+    p.info?.name?.toLowerCase().includes("metamask") ||
+    p.provider?.isMetaMask
+  );
+  if (mmEip && mmEip.provider) {
+    window._metamaskProvider = mmEip.provider;
+    return mmEip.provider;
+  }
+
+  // 2. Check window.ethereum.providers (multi-wallet environments)
+  if (window.ethereum?.providers && Array.isArray(window.ethereum.providers)) {
+    const mm = window.ethereum.providers.find(p => p.isMetaMask && !p.isPhantom && !p.isBraveWallet);
+    if (mm) {
+      window._metamaskProvider = mm;
+      return mm;
+    }
+    const anyMm = window.ethereum.providers.find(p => p.isMetaMask);
+    if (anyMm) {
+      window._metamaskProvider = anyMm;
+      return anyMm;
+    }
+    return window.ethereum.providers[0];
+  }
+
+  // 3. Direct window.ethereum if already present
+  if (window.ethereum) {
+    return window.ethereum;
+  }
+
+  // 4. Wait for async injection or 'ethereum#initialized' event
+  return new Promise((resolve) => {
+    let resolved = false;
+
+    const cleanup = () => {
+      window.removeEventListener("ethereum#initialized", onInit);
+      window.removeEventListener("eip6963:announceProvider", onEip);
+      clearInterval(poller);
+      clearTimeout(timer);
+    };
+
+    const finish = (prov) => {
+      if (!resolved) {
+        resolved = true;
+        cleanup();
+        if (prov) window._metamaskProvider = prov;
+        resolve(prov || null);
+      }
+    };
+
+    const onInit = () => {
+      finish(window.ethereum);
+    };
+
+    const onEip = (evt) => {
+      if (evt?.detail?.provider) {
+        if (
+          evt.detail.info?.rdns === "io.metamask" ||
+          evt.detail.info?.name?.toLowerCase().includes("metamask") ||
+          evt.detail.provider?.isMetaMask
+        ) {
+          finish(evt.detail.provider);
+        } else if (!window.ethereum) {
+          finish(evt.detail.provider);
+        }
+      }
+    };
+
+    window.addEventListener("ethereum#initialized", onInit, { once: true });
+    window.addEventListener("eip6963:announceProvider", onEip);
+
+    try { window.dispatchEvent(new Event("eip6963:requestProvider")); } catch (e) {}
+
+    const startTime = Date.now();
+    const poller = setInterval(() => {
+      if (window._metamaskProvider) {
+        finish(window._metamaskProvider);
+      } else if (window.ethereum) {
+        let p = window.ethereum;
+        if (p.providers && Array.isArray(p.providers)) {
+          p = p.providers.find(x => x.isMetaMask) || p.providers[0];
+        }
+        finish(p);
+      } else if (Date.now() - startTime >= timeoutMs) {
+        finish(null);
+      }
+    }, 50);
+
+    const timer = setTimeout(() => {
+      finish(null);
+    }, timeoutMs);
+  });
+}
+
 async function checkOrSwitchSepolia() {
-  if (!window.ethereum) {
-    showToast("MetaMask is required to interact with ACT smart contracts.", "error", 4000);
+  const provider = await getEthereumProvider();
+  if (!provider) {
+    showToast("MetaMask is required to interact with smart contracts.", "error", 4000);
     return false;
   }
   const targetChainId = "0xaa36a7";
   try {
-    const currentChainId = await window.ethereum.request({ method: "eth_chainId" });
+    const currentChainId = await provider.request({ method: "eth_chainId" });
     if (currentChainId && currentChainId.toLowerCase() === targetChainId.toLowerCase()) {
       return true;
     }
-    await window.ethereum.request({
+    await provider.request({
       method: "wallet_switchEthereumChain",
       params: [{ chainId: targetChainId }]
     });
@@ -9286,7 +10113,7 @@ async function checkOrSwitchSepolia() {
   } catch (switchError) {
     if (switchError.code === 4902) {
       try {
-        await window.ethereum.request({
+        await provider.request({
           method: "wallet_addEthereumChain",
           params: [{
             chainId: targetChainId,
@@ -9307,52 +10134,87 @@ async function checkOrSwitchSepolia() {
   }
 }
 
-async function connectMetaMask(silent = false) {
-  if (!window.ethereum) {
-    if (!silent) {
-      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-      if (isMobile) {
-        let cleanHost = window.location.host;
-        if (!cleanHost || cleanHost.includes("localhost") || cleanHost.includes("127.0.0.1") || window.location.protocol.startsWith("file")) {
-          cleanHost = "afterclass.bond";
-        }
-        const currentCleanUrl = window.location.href.split('#')[0];
-        const targetPath = `${cleanHost}/?mm_auth=1&return_to=${encodeURIComponent(currentCleanUrl)}`;
-        const metamaskScheme = `metamask://dapp/${targetPath}`;
-        const universalLink = `https://metamask.app.link/dapp/${targetPath}`;
-        showToast("Opening MetaMask app...", "info", 2500);
-        window.location.href = metamaskScheme;
-        setTimeout(() => {
-          window.location.href = universalLink;
-        }, 1400);
-        return;
-      }
+function openMetaMaskInstallModal() {
+  const modal = document.getElementById("modal-metamask-install");
+  if (!modal) return;
+  const isAndroid = /Android/i.test(navigator.userAgent);
+  const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const storeLink = document.getElementById("btn-metamask-store-link");
+  const storeTxt = document.getElementById("txt-metamask-store-btn");
+  if (storeLink) {
+    if (isAndroid) {
+      storeLink.href = "https://play.google.com/store/apps/details?id=io.metamask";
+      if (storeTxt) storeTxt.textContent = "Install from Google Play Store";
+    } else if (isIOS) {
+      storeLink.href = "https://apps.apple.com/us/app/metamask-blockchain-wallet/id1438144202";
+      if (storeTxt) storeTxt.textContent = "Install from Apple App Store";
+    } else {
+      storeLink.href = "https://metamask.io/download/";
+      if (storeTxt) storeTxt.textContent = "Install MetaMask Extension / App";
+    }
+  }
+  modal.style.display = "flex";
+  modal.classList.add("active");
+}
 
-      const manualAddr = prompt("Enter your Ethereum wallet address (0x...):", userWalletAddress || "");
-      if (manualAddr && manualAddr.startsWith("0x") && manualAddr.length === 42) {
-        userWalletAddress = manualAddr.trim();
-        currentWalletAddress = userWalletAddress;
-        localStorage.setItem("anonchat_wallet_addr", userWalletAddress);
-        try {
-          fetch("/api/wallet/save", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ wallet_address: userWalletAddress })
-          }).catch(() => {});
-        } catch (e) {}
-        updateWeb3UI();
-        await fetchActBalance();
-        showToast(`Wallet set: ${userWalletAddress.slice(0, 6)}...${userWalletAddress.slice(-4)}`, "success", 3000);
-      } else if (manualAddr) {
-        showToast("Invalid Ethereum address format (must start with 0x and be 42 characters).", "warning", 3500);
-      }
+async function retryMetaMaskDetection() {
+  showToast("Scanning for MetaMask provider...", "info", 2000);
+  const prov = await getEthereumProvider(2000);
+  if (prov) {
+    closeModals();
+    showToast("MetaMask detected! Connecting...", "success", 3000);
+    await connectMetaMask(false);
+  } else {
+    showToast("MetaMask still not detected. Check that the extension is unlocked in your toolbar, or reload the page.", "warning", 5000);
+  }
+}
+
+async function promptManualWalletEntry() {
+  closeModals();
+  const manualAddr = prompt("Enter your Ethereum wallet address (0x... 42 chars) or transaction hash (0x... 66 chars):", userWalletAddress || "");
+  if (!manualAddr) return;
+  const clean = manualAddr.trim();
+  if (clean.startsWith("0x") && clean.length === 42) {
+    userWalletAddress = clean;
+    currentWalletAddress = userWalletAddress;
+    localStorage.setItem("anonchat_wallet_addr", userWalletAddress);
+    try {
+      fetch("/api/wallet/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ wallet_address: userWalletAddress })
+      }).catch(() => {});
+    } catch (e) {}
+    updateWeb3UI();
+    await fetchActBalance();
+    showToast(`Wallet set: ${userWalletAddress.slice(0, 6)}...${userWalletAddress.slice(-4)}`, "success", 3000);
+  } else if (clean.startsWith("0x") && clean.length === 66) {
+    // Fill into registration manual tx hash input if available
+    const txInput = document.getElementById("vip-reg-tx-hash");
+    if (txInput) {
+      txInput.value = clean;
+      toggleManualTxHashInput();
+      showToast("Tx Hash set. Tap 'Verify Payment & Create Account' to complete.", "info", 4000);
+    } else {
+      showToast("Tx Hash copied: " + clean.slice(0, 10) + "...", "info", 3000);
+    }
+  } else {
+    showToast("Invalid format. Please enter a 42-char wallet address or 66-char tx hash.", "warning", 3500);
+  }
+}
+
+async function connectMetaMask(silent = false) {
+  const provider = await getEthereumProvider(silent ? 500 : 1500);
+  if (!provider) {
+    if (!silent) {
+      openMetaMaskInstallModal();
     }
     return;
   }
 
   try {
     await checkOrSwitchSepolia();
-    const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+    const accounts = await provider.request({ method: "eth_requestAccounts" });
     if (accounts && accounts.length > 0) {
       userWalletAddress = accounts[0];
       currentWalletAddress = userWalletAddress;
@@ -9379,8 +10241,6 @@ async function connectMetaMask(silent = false) {
 }
 
 async function fetchActBalance() {
-  // Premium / Web3 wallet features are currently disabled
-  return;
   if (!userWalletAddress) {
     actTokenBalance = "0";
     updateWeb3UI();
@@ -9472,32 +10332,26 @@ function updateWeb3UI() {
 }
 
 async function addTokenToMetaMask() {
-  if (!window.ethereum) {
-    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    if (isMobile) {
-      let cleanHost = window.location.host;
-      if (!cleanHost || cleanHost.includes("localhost") || cleanHost.includes("127.0.0.1") || window.location.protocol.startsWith("file")) {
-        cleanHost = "afterclass.bond";
-      }
-      const metamaskScheme = `metamask://dapp/${cleanHost}`;
-      const universalLink = `https://metamask.app.link/dapp/${cleanHost}`;
-      showToast("Opening MetaMask app...", "info", 2500);
-      window.location.href = metamaskScheme;
-      setTimeout(() => {
-        window.location.href = universalLink;
-      }, 1400);
-      return;
+  const tokenAddress = web3Config?.token_contract_address;
+  const ethProvider = await getEthereumProvider(800);
+  if (!ethProvider) {
+    if (tokenAddress && navigator.clipboard) {
+      navigator.clipboard.writeText(tokenAddress).then(() => {
+        showToast("Token address copied! Import custom token inside MetaMask.", "info", 4000);
+      }).catch(() => {
+        openMetaMaskInstallModal();
+      });
+    } else {
+      openMetaMaskInstallModal();
     }
-    showToast("MetaMask browser extension not detected in this browser.", "warning", 3000);
     return;
   }
-  const tokenAddress = web3Config?.token_contract_address;
   if (!tokenAddress) {
     showToast("Token contract address not yet set by host.", "warning", 3000);
     return;
   }
   try {
-    await window.ethereum.request({
+    await ethProvider.request({
       method: "wallet_watchAsset",
       params: {
         type: "ERC20",
@@ -9522,8 +10376,6 @@ function refreshWeb3State() {
 }
 
 async function claimApkTokens() {
-  showToast("⭐ Token claims are temporarily disabled and will return in the next update.", "info", 4000);
-  return;
   const input = document.getElementById("apk-claim-wallet-input");
   const btn = document.getElementById("btn-claim-apk-tokens");
 
@@ -9692,10 +10544,7 @@ function openMobilePaymentModal(featureId, priceAct, featureName, treasuryAddres
   }
 
   if (browserBtn) {
-    browserBtn.onclick = () => {
-      showToast("Opening inside MetaMask in-app browser...", "info", 2500);
-      window.location.href = dappUri;
-    };
+    browserBtn.style.display = "none";
   }
 
   modal.style.display = "flex";
@@ -9714,14 +10563,40 @@ function openMobilePaymentModal(featureId, priceAct, featureName, treasuryAddres
           room_id: extraParams.room_id || (currentRoom !== "main" ? currentRoom : ""),
           custom_name: extraParams.custom_name || "",
           wallet_address: userWalletAddress || currentWalletAddress || localStorage.getItem("anonchat_wallet_addr") || "",
-          public_id: (myIdentity && myIdentity.id) || localStorage.getItem("anon_public_id") || ""
+          public_id: (myIdentity && myIdentity.id) || localStorage.getItem("anon_public_id") || "",
+          pending_registration: Boolean(extraParams.pending_registration),
+          reg_username: extraParams.reg_username || "",
+          reg_password: extraParams.reg_password || "",
+          reg_avatar: extraParams.reg_avatar || "",
+          reg_animal: extraParams.reg_animal || ""
         })
       });
       const data = await autoRes.json();
-      if (data.status === "ok" && (data.verified || data.has_premium || data.is_premium)) {
+      if (data.status === "ok" && (data.verified || data.has_premium || data.is_premium || data.registered)) {
         clearInterval(mobilePaymentPollInterval);
         mobilePaymentPollInterval = null;
         closeMobilePaymentModal();
+
+        if (data.registered && data.account) {
+          const acc = data.account;
+          myIdentity.name = acc.reserved_handle;
+          myIdentity.avatar = resolveMediaUrl(acc.reserved_avatar);
+          myIdentity.id = acc.reserved_public_id;
+          myIdentity.is_vip = true;
+          myIdentity.is_reserved = true;
+          myIdentity.features = acc.features_list || [];
+          if (data.token) {
+            try { localStorage.setItem("anon_vip_token", data.token); } catch(e) {}
+          }
+          updateMyIdentityUI();
+          closeVipAuthModal();
+          showToast(data.message || "Premium Account Created!", "success", 5000);
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.close();
+          }
+          return;
+        }
+
         isIpPremium = true;
         if (data.premium) ipPremiumData = data.premium;
         if (myIdentity) {
@@ -9730,7 +10605,7 @@ function openMobilePaymentModal(featureId, priceAct, featureName, treasuryAddres
           if (data.premium?.reserved_handle) myIdentity.name = data.premium.reserved_handle;
           updateMyIdentityUI();
         }
-        showToast("👑 Payment verified! VIP perks activated.", "success", 5000);
+        showToast("Payment verified! Premium perks activated.", "success", 5000);
         updateWeb3UI();
         if (typeof loadRooms === "function") loadRooms(true);
         if (typeof fetchActBalance === "function") fetchActBalance();
@@ -9766,6 +10641,48 @@ async function verifyMobilePaymentManual() {
     const featureId = mobilePaymentActiveParams?.featureId || 4;
     const extraParams = mobilePaymentActiveParams?.extraParams || {};
 
+    // If pending registration on mobile and user enters manual hash:
+    if (extraParams.pending_registration && extraParams.reg_username) {
+      const regPayload = {
+        username: extraParams.reg_username,
+        password: extraParams.reg_password,
+        avatar: extraParams.reg_avatar || "",
+        animal_name: extraParams.reg_animal || "",
+        feature_id: featureId,
+        tx_hash: val,
+        wallet_address: val.length === 42 ? val : (userWalletAddress || "")
+      };
+      const regRes = await fetch("/api/premium/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(regPayload)
+      });
+      const regData = await regRes.json();
+      if (regRes.ok && regData && regData.status === "ok" && regData.account) {
+        closeMobilePaymentModal();
+        const acc = regData.account;
+        myIdentity.name = acc.reserved_handle;
+        myIdentity.avatar = resolveMediaUrl(acc.reserved_avatar);
+        myIdentity.id = acc.reserved_public_id;
+        myIdentity.is_vip = true;
+        myIdentity.is_reserved = true;
+        myIdentity.features = acc.features_list || [];
+        if (regData.token) {
+          try { localStorage.setItem("anon_vip_token", regData.token); } catch(e) {}
+        }
+        updateMyIdentityUI();
+        closeVipAuthModal();
+        showToast(regData.message || "Premium Account Created!", "success", 5000);
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.close();
+        }
+        return;
+      } else {
+        showToast((regData && (regData.message || regData.error)) || "Registration failed.", "error", 4000);
+        return;
+      }
+    }
+
     const payload = {
       tx_hash: val,
       wallet_address: val.length === 42 ? val : (userWalletAddress || ""),
@@ -9794,7 +10711,7 @@ async function verifyMobilePaymentManual() {
         if (data.premium?.reserved_handle) myIdentity.name = data.premium.reserved_handle;
         updateMyIdentityUI();
       }
-      showToast("👑 Feature activated! Your identity and benefits are locked.", "success", 5000);
+      showToast("Feature activated! Your identity and benefits are locked.", "success", 5000);
       updateWeb3UI();
       if (typeof fetchActBalance === "function") fetchActBalance();
       closeModals();
@@ -9809,8 +10726,6 @@ async function verifyMobilePaymentManual() {
 }
 
 async function buyFeature(featureId, priceAct, extraParams = {}) {
-  showToast("⭐ Premium features are temporarily disabled and will return in the next update.", "info", 4000);
-  return;
   const tokenAddress = web3Config?.token_contract_address;
   const premiumAddress = web3Config?.premium_contract_address;
 
@@ -9827,11 +10742,12 @@ async function buyFeature(featureId, priceAct, extraParams = {}) {
 
   let txHash = "";
 
-  if (!window.ethereum) {
+  const ethProvider = await getEthereumProvider(800);
+  if (!ethProvider) {
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     if (isMobile) {
       const treasuryAddress = web3Config?.treasury_address || "0x60971fB2C206694976D7901613c14853a8E6ea11";
-      const targetToken = tokenAddress || "0xdcD6Be7b8346e858a0eF8CaAD9970752AaA293F7";
+      const targetToken = tokenAddress || "0x26A5cC4b78f2a7eaced456B15c3CeE383dD2F8C5";
       const featureNames = {
         1: "Permanent Handle Lock",
         2: "10-Day Mutual Private Room",
@@ -9851,34 +10767,15 @@ async function buyFeature(featureId, priceAct, extraParams = {}) {
         priceWeiStr = (BigInt(Math.floor(priceAct)) * 10n**18n).toString();
       }
 
-      // 1. MetaMask native deep link for ERC-20 transfer:
-      // Uses the official metamask://send/ prefix so React Navigation parses it without "Error:Missing prefix"
+      // 1. MetaMask native deep link for ERC-20 transfer directly to payment confirmation:
       const metamaskErc20Uri = `metamask://send/${targetToken}@11155111/transfer?address=${treasuryAddress}&uint256=${priceWeiStr}`;
 
-      // 2. Android Intent explicitly targeting io.metamask package with scheme=metamask:
-      const androidIntentUri = `intent://send/${targetToken}@11155111/transfer?address=${treasuryAddress}&uint256=${priceWeiStr}#Intent;scheme=metamask;package=io.metamask;end;`;
+      // 2. Android Intent targeting io.metamask package with fallback to Play Store:
+      const androidIntentUri = `intent://send/${targetToken}@11155111/transfer?address=${treasuryAddress}&uint256=${priceWeiStr}#Intent;scheme=metamask;package=io.metamask;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dio.metamask;end;`;
 
       // 3. Direct Native ETH fallback URI:
       const metamaskEthUri = `metamask://send/${treasuryAddress}@11155111?value=${priceWeiStr}`;
-      const androidEthIntentUri = `intent://send/${treasuryAddress}@11155111?value=${priceWeiStr}#Intent;scheme=metamask;package=io.metamask;end;`;
-
-      // 4. Fallback dapp URL for in-app browser if the user prefers paying via smart contract:
-      let cleanHost = window.location.host;
-      if (!cleanHost || cleanHost.includes("localhost") || cleanHost.includes("127.0.0.1") || window.location.protocol.startsWith("file")) {
-        cleanHost = "afterclass.bond";
-      }
-      const returnTo = window.location.href.split('#')[0];
-      const params = new URLSearchParams({
-        mm_pay: "1",
-        feature_id: String(featureId),
-        price: String(priceAct),
-        room_id: extraParams.room_id || (currentRoom !== "main" ? currentRoom : ""),
-        custom_name: extraParams.custom_name || "",
-        feature_b32: featureHash || "",
-        return_to: returnTo
-      });
-      const dappTarget = `${cleanHost}/?${params.toString()}`;
-      const metamaskDappScheme = `metamask://dapp/${dappTarget}`;
+      const androidEthIntentUri = `intent://send/${treasuryAddress}@11155111?value=${priceWeiStr}#Intent;scheme=metamask;package=io.metamask;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dio.metamask;end;`;
 
       const isAndroid = /Android/i.test(navigator.userAgent);
       const launchPaymentUri = isAndroid ? androidIntentUri : metamaskErc20Uri;
@@ -9886,8 +10783,8 @@ async function buyFeature(featureId, priceAct, extraParams = {}) {
 
       showToast("Opening MetaMask to confirm payment...", "info", 3500);
 
-      // Open the in-page payment modal assistant with auto-polling verification
-      openMobilePaymentModal(featureId, priceAct, featureName, treasuryAddress, launchPaymentUri, launchEthUri, metamaskDappScheme, extraParams);
+      // Open the in-page payment modal assistant (direct payment confirmation only, NO in-app browser)
+      openMobilePaymentModal(featureId, priceAct, featureName, treasuryAddress, launchPaymentUri, launchEthUri, null, extraParams);
 
       // Launch MetaMask payment screen directly
       try {
@@ -9899,10 +10796,13 @@ async function buyFeature(featureId, priceAct, extraParams = {}) {
     }
 
     const promptVal = prompt(
-      `Enter your Sepolia transaction hash (0x... 66 chars) or wallet address (0x... 42 chars) to verify Feature #${featureId} (${priceAct} ${tokenSymbol}):`,
-      userWalletAddress || ("0x" + "9".repeat(64))
+      `MetaMask extension not found. Enter your Sepolia transaction hash (0x... 66 chars) or wallet address (0x... 42 chars) to verify Feature #${featureId} (${priceAct} ${tokenSymbol}):`,
+      userWalletAddress || ""
     );
-    if (!promptVal) return;
+    if (!promptVal) {
+      openMetaMaskInstallModal();
+      return;
+    }
     const cleanVal = promptVal.trim();
     if (cleanVal.length === 42 && cleanVal.startsWith("0x")) {
       userWalletAddress = cleanVal;
@@ -9927,7 +10827,7 @@ async function buyFeature(featureId, priceAct, extraParams = {}) {
   if (tokenAddress && premiumAddress && typeof ethers !== "undefined") {
     try {
       showToast(`Preparing Sepolia ${tokenSymbol} transaction...`, "info", 3000);
-      const provider = new ethers.BrowserProvider(window.ethereum);
+      const provider = new ethers.BrowserProvider(ethProvider);
       const signer = await provider.getSigner();
       const tokenContract = new ethers.Contract(tokenAddress, ERC20_ABI, signer);
       const premiumContract = new ethers.Contract(premiumAddress, PREMIUM_STORE_ABI, signer);
@@ -10092,23 +10992,28 @@ async function transferTokens() {
     return;
   }
 
-  if (!window.ethereum) {
+  const ethProvider = await getEthereumProvider(800);
+  if (!ethProvider) {
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     if (isMobile) {
-      let cleanHost = window.location.host;
-      if (!cleanHost || cleanHost.includes("localhost") || cleanHost.includes("127.0.0.1") || window.location.protocol.startsWith("file")) {
-        cleanHost = "afterclass.bond";
+      let amountWeiStr = "0";
+      try {
+        amountWeiStr = (typeof ethers !== "undefined" && ethers.parseUnits)
+          ? ethers.parseUnits(amount.toString(), 18).toString()
+          : (BigInt(Math.floor(amount)) * 10n**18n).toString();
+      } catch (e) {
+        amountWeiStr = (BigInt(Math.floor(amount)) * 10n**18n).toString();
       }
-      const metamaskScheme = `metamask://dapp/${cleanHost}`;
-      const universalLink = `https://metamask.app.link/dapp/${cleanHost}`;
-      showToast("Opening MetaMask app...", "info", 2500);
-      window.location.href = metamaskScheme;
-      setTimeout(() => {
-        window.location.href = universalLink;
-      }, 1400);
+      const tokenAddress = web3Config?.token_contract_address || "0x26A5cC4b78f2a7eaced456B15c3CeE383dD2F8C5";
+      const isAndroid = /Android/i.test(navigator.userAgent);
+      const transferUri = isAndroid
+        ? `intent://send/${tokenAddress}@11155111/transfer?address=${recipient}&uint256=${amountWeiStr}#Intent;scheme=metamask;package=io.metamask;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dio.metamask;end;`
+        : `metamask://send/${tokenAddress}@11155111/transfer?address=${recipient}&uint256=${amountWeiStr}`;
+      showToast("Opening MetaMask to confirm transfer...", "info", 2500);
+      window.location.href = transferUri;
       return;
     }
-    showToast("MetaMask browser extension not detected in this browser.", "warning", 3000);
+    openMetaMaskInstallModal();
     return;
   }
 
@@ -10129,7 +11034,7 @@ async function transferTokens() {
 
   try {
     showToast("Confirming transfer in MetaMask...", "info", 3000);
-    const provider = new ethers.BrowserProvider(window.ethereum);
+    const provider = new ethers.BrowserProvider(ethProvider);
     const signer = await provider.getSigner();
     const tokenContract = new ethers.Contract(tokenAddress, ERC20_ABI, signer);
     const amountWei = ethers.parseUnits(amount.toString(), 18);
@@ -10461,8 +11366,6 @@ function saveCustomGroup() {
 }
 
 function triggerVipPassFlow() {
-  showToast("⭐ VIP Pass is temporarily disabled and will return in the next update.", "info", 4000);
-  return;
   closeWeb3Modal();
   openSelectVipGroupModal();
 }

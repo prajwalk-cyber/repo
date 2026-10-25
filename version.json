@@ -1,0 +1,10 @@
+{
+  "latestVersionCode": 3,
+  "latestVersionName": "v1.0.2",
+  "releaseNotes": [
+    "Performance improvements, stability fixes, and live connection updates."
+  ],
+  "forceUpdate": false,
+  "downloadUrl": "https://api.afterclass.bond/updates/AfterClass.apk",
+  "apkUrl": "https://api.afterclass.bond/updates/AfterClass.apk"
+}

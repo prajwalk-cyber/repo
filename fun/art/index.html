@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate"/>
+  <meta http-equiv="pragma" content="no-cache"/>
+  <meta http-equiv="expires" content="0"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0, viewport-fit=cover"/>
+  <title>Art // AfterClass Games</title>
+  <meta name="description" content="Zen falling sand art canvas. Pour, layer, and create beautiful sandscapes."/>
+  <link rel="icon" type="image/svg+xml" href="/assets/afterclass-logo.svg?v=3"/>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=3"/>
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png?v=3"/>
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png?v=3"/>
+  <script src="/assets/game-telemetry.js" data-game="art"></script>
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #f6f3eb;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      touch-action: none;
+    }
+
+    #canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+      image-rendering: pixelated;
+    }
+
+    /* Top Navigation & Controls - Single Unified Topbar */
+    header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      padding: max(8px, env(safe-area-inset-top)) clamp(10px, 3vw, 24px) 8px clamp(10px, 3vw, 24px);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      z-index: 30;
+      pointer-events: auto;
+      background: rgba(246, 243, 235, 0.92);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+    }
+
+    .nav-group {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: clamp(4px, 1vw, 8px);
+      flex-wrap: nowrap !important;
+    }
+
+    .btn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: #2c2825;
+      text-decoration: none;
+      font-size: clamp(11px, 1.4vw, 13px);
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      padding: clamp(6px, 1vw, 8px) clamp(8px, 1.5vw, 14px);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid rgba(0, 0, 0, 0.12);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+      cursor: pointer;
+      white-space: nowrap !important;
+      flex-shrink: 0;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .btn-pill:hover {
+      background: #ffffff;
+      color: #000000;
+      border-color: rgba(0, 0, 0, 0.25);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+    }
+
+    .btn-pill:active {
+      transform: translateY(1px);
+    }
+
+    .btn-pill.active {
+      background: #2c2825;
+      color: #ffffff;
+      border-color: #2c2825;
+    }
+
+    /* Color Palette Bar - Just Below Topbar */
+    #palette-bar {
+      position: fixed;
+      top: max(52px, calc(env(safe-area-inset-top) + 48px));
+      bottom: auto !important;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: clamp(4px, 1vw, 8px);
+      padding: 6px 12px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid rgba(0, 0, 0, 0.12);
+      border-radius: 999px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      max-width: min(96vw, 680px);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    #palette-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .palette-select-btn {
+      background: none;
+      border: none;
+      font-size: 13px;
+      font-weight: 700;
+      color: #4a453f;
+      padding: 6px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .palette-select-btn:hover {
+      background: rgba(0, 0, 0, 0.06);
+      color: #000;
+    }
+
+    .palette-divider {
+      width: 1px;
+      height: 20px;
+      background: rgba(0, 0, 0, 0.12);
+      margin: 0 4px;
+    }
+
+    .swatches-container {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+      flex-shrink: 0;
+    }
+
+    .swatch:hover {
+      transform: scale(1.18);
+    }
+
+    .swatch.selected {
+      border-color: #2c2825;
+      transform: scale(1.22);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    }
+
+    /* Custom color input container */
+    .custom-color-wrap {
+      position: relative;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      overflow: hidden;
+      cursor: pointer;
+      border: 2px solid rgba(0, 0, 0, 0.15);
+      background: conic-gradient(red, yellow, lime, aqua, blue, magenta, red);
+      flex-shrink: 0;
+      transition: transform 0.2s ease;
+    }
+
+    .custom-color-wrap:hover {
+      transform: scale(1.18);
+    }
+
+    .custom-color-wrap input[type="color"] {
+      position: absolute;
+      top: -10px;
+      left: -10px;
+      width: 50px;
+      height: 50px;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    /* Subtle cursor pour nozzle */
+    #nozzle-tip {
+      position: fixed;
+      pointer-events: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+      z-index: 25;
+      display: none;
+      transition: transform 0.05s ease;
+    }
+
+    /* Palette Modal / Dropdown - Opens Directly Below Palette Bar */
+    #palette-modal {
+      position: fixed;
+      top: max(96px, calc(env(safe-area-inset-top) + 90px));
+      bottom: auto !important;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      z-index: 35;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid rgba(0, 0, 0, 0.12);
+      border-radius: 20px;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.15);
+      padding: 14px 16px;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      width: min(90vw, 360px);
+      max-height: calc(100vh - 120px);
+      overflow-y: auto;
+      opacity: 0;
+      transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    #palette-modal.show {
+      display: flex;
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .modal-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: rgba(0, 0, 0, 0.5);
+      margin-bottom: 2px;
+    }
+
+    .palette-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .palette-option:hover {
+      background: rgba(0, 0, 0, 0.06);
+    }
+
+    .palette-option.active-preset {
+      background: rgba(0, 0, 0, 0.08);
+      font-weight: 700;
+    }
+
+    .palette-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: #2c2825;
+    }
+
+    .palette-preview {
+      display: flex;
+      gap: 4px;
+    }
+
+    .palette-mini-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+    }
+
+    /* Hint text - Gentle instructions at the bottom of the canvas */
+    #hint {
+      position: fixed;
+      bottom: max(20px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: clamp(11px, 1.4vw, 13px);
+      color: rgba(44, 40, 37, 0.55);
+      pointer-events: none;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      font-weight: 600;
+      z-index: 10;
+      transition: opacity 0.5s ease;
+      text-align: center;
+      width: 90vw;
+    }
+
+    /* Mobile / Small Screen Fine-Tuning */
+    @media (max-width: 768px) {
+      header {
+        padding: max(6px, env(safe-area-inset-top)) 8px 6px;
+      }
+      .nav-group {
+        gap: 4px;
+        flex-wrap: nowrap !important;
+      }
+      .btn-pill {
+        padding: 5px 8px;
+        font-size: 11px;
+        letter-spacing: 0.2px;
+        white-space: nowrap !important;
+      }
+      #palette-bar {
+        top: max(48px, calc(env(safe-area-inset-top) + 44px));
+        bottom: auto !important;
+        padding: 4px 8px;
+        gap: 4px;
+        max-width: calc(100vw - 12px);
+      }
+      .palette-select-btn {
+        font-size: 11px;
+        padding: 4px 6px;
+      }
+      .palette-divider {
+        height: 18px;
+        margin: 0 2px;
+      }
+      .swatches-container {
+        gap: 4px;
+      }
+      .swatch {
+        width: 24px;
+        height: 24px;
+      }
+      .custom-color-wrap {
+        width: 24px;
+        height: 24px;
+      }
+      #palette-modal {
+        top: max(90px, calc(env(safe-area-inset-top) + 86px));
+        bottom: auto !important;
+      }
+      #hint {
+        bottom: max(16px, env(safe-area-inset-bottom));
+        font-size: 11px;
+      }
+      #nozzle-tip {
+        display: none !important; /* Hide cursor ring on mobile touch so sand isn't obstructed */
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="nav-group">
+      <a href="/" class="btn-pill" title="Back to Games Portal">← Games</a>
+    </div>
+    <div class="nav-group">
+      <button id="btn-clear" class="btn-pill" title="Clear Canvas">Clear</button>
+      <button id="btn-save" class="btn-pill" title="Save Sand Artwork">Save</button>
+      <button id="btn-sound" class="btn-pill" title="Toggle Sand Sound">Sound: On</button>
+    </div>
+  </header>
+
+  <canvas id="canvas"></canvas>
+
+  <div id="nozzle-tip"></div>
+
+  <div id="hint">Hold or drag to pour sand</div>
+
+  <!-- Palette Selector Dropdown -->
+  <div id="palette-modal">
+    <div class="modal-title">Select Color Palette</div>
+    <div id="palette-list"></div>
+  </div>
+
+  <!-- Bottom Color Swatches Bar -->
+  <div id="palette-bar">
+    <button id="btn-open-palettes" class="palette-select-btn" title="Choose Palette">
+      <span id="palette-label">Dune</span> ▾
+    </button>
+    <div class="palette-divider"></div>
+    <div class="swatches-container" id="swatches"></div>
+    <div class="palette-divider"></div>
+    <div class="custom-color-wrap" title="Custom Color">
+      <input type="color" id="custom-color-input" value="#c49652"/>
+    </div>
+  </div>
+
+  <script>
+    // -------------------------------------------------------------
+    // Curated Sand Color Palettes
+    // -------------------------------------------------------------
+    const PALETTES = [
+      {
+        id: "dune",
+        name: "Dune",
+        colors: ["#f7ebd2", "#e2c992", "#c49652", "#a15c38", "#783e20", "#3d2314"]
+      },
+      {
+        id: "ocean",
+        name: "Ocean",
+        colors: ["#f2faf9", "#78c6b9", "#319da0", "#1a5b8c", "#0f2b48", "#e6dac3"]
+      },
+      {
+        id: "sunset",
+        name: "Sunset",
+        colors: ["#fcd080", "#f19972", "#d45d57", "#943867", "#582a5c", "#241335"]
+      },
+      {
+        id: "sakura",
+        name: "Sakura",
+        colors: ["#fcedf2", "#e8a8b8", "#c6748c", "#7d435b", "#381c2b", "#708253"]
+      },
+      {
+        id: "obsidian",
+        name: "Obsidian",
+        colors: ["#ffffff", "#e0e4e8", "#889098", "#525860", "#2b2d30", "#121214"]
+      },
+      {
+        id: "forest",
+        name: "Forest",
+        colors: ["#d8c59d", "#94ad8a", "#5b7e63", "#2d503c", "#14291f", "#4a3623"]
+      },
+      {
+        id: "spectrum",
+        name: "Vivid",
+        colors: ["#e63946", "#f4a261", "#e9c46a", "#2a9d8f", "#457b9d", "#7209b7"]
+      }
+    ];
+
+    let currentPaletteIndex = 0;
+    let currentColorHex = PALETTES[0].colors[2]; // Default warm sand
+
+    function hexToRgb(hex) {
+      hex = hex.replace('#', '');
+      if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
+      const num = parseInt(hex, 16);
+      return {
+        r: (num >> 16) & 255,
+        g: (num >> 8) & 255,
+        b: num & 255
+      };
+    }
+
+    function rgbToColor32(r, g, b) {
+      // 0xAABBGGRR in Little Endian (standard WebGL / ImageData buffer)
+      return (255 << 24) | (b << 16) | (g << 8) | r;
+    }
+
+    // -------------------------------------------------------------
+    // Audio Engine (Authentic Sand Pouring Sound)
+    // -------------------------------------------------------------
+    let audioCtx = null;
+    let soundEnabled = true;
+    let sandAudioBuffer = null;
+    let sandSourceNode = null;
+    let sandGainNode = null;
+
+    function initAudio() {
+      if (audioCtx) return;
+      try {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        sandGainNode = audioCtx.createGain();
+        sandGainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+        sandGainNode.connect(audioCtx.destination);
+
+        fetch('/art/noise.mp3')
+          .then(r => r.arrayBuffer())
+          .then(ab => audioCtx.decodeAudioData(ab))
+          .then(decoded => {
+            sandAudioBuffer = decoded;
+            startLoopingSound();
+          })
+          .catch(() => {
+            // Fallback synthesized brown noise if file load fails
+            createSynthesizedSandNoise();
+          });
+      } catch (e) {}
+    }
+
+    function startLoopingSound() {
+      if (!audioCtx || !sandAudioBuffer || sandSourceNode) return;
+      sandSourceNode = audioCtx.createBufferSource();
+      sandSourceNode.buffer = sandAudioBuffer;
+      sandSourceNode.loop = true;
+      sandSourceNode.connect(sandGainNode);
+      sandSourceNode.start(0);
+    }
+
+    function createSynthesizedSandNoise() {
+      if (!audioCtx || sandSourceNode) return;
+      const bufferSize = audioCtx.sampleRate * 2;
+      const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const output = noiseBuffer.getChannelData(0);
+      let lastOut = 0.0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        output[i] = (lastOut + 0.02 * white) / 1.02;
+        lastOut = output[i];
+        output[i] *= 3.5;
+      }
+      sandAudioBuffer = noiseBuffer;
+      startLoopingSound();
+    }
+
+    function setPouringAudio(activeCount) {
+      if (!soundEnabled || !sandGainNode || !audioCtx) return;
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      const targetVol = activeCount > 0 ? Math.min(0.35, 0.08 + activeCount * 0.003) : 0;
+      sandGainNode.gain.setTargetAtTime(targetVol, audioCtx.currentTime, 0.08);
+    }
+
+    // -------------------------------------------------------------
+    // High-Performance Falling Sand Cellular Automata Engine
+    // -------------------------------------------------------------
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const nozzleTip = document.getElementById('nozzle-tip');
+    const hint = document.getElementById('hint');
+
+    const CELL_SCALE = 2; // 1 cell = 2 screen pixels
+    let gridW = 0;
+    let gridH = 0;
+    let grid = null; // Uint32Array representing static settled grains
+    let imgData = null;
+    let imgBuf32 = null;
+
+    const BG_R = 246;
+    const BG_G = 243;
+    const BG_B = 235;
+    const BG_COLOR32 = rgbToColor32(BG_R, BG_G, BG_B);
+
+    let activeMinY = 0;
+    let simTick = 0;
+
+    function resizeCanvas() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+
+      const newGridW = Math.ceil(w / CELL_SCALE);
+      const newGridH = Math.ceil(h / CELL_SCALE);
+
+      canvas.width = newGridW;
+      canvas.height = newGridH;
+
+      if (newGridW !== gridW || newGridH !== gridH) {
+        const oldGrid = grid;
+        const oldW = gridW;
+        const oldH = gridH;
+
+        gridW = newGridW;
+        gridH = newGridH;
+        activeMinY = 0;
+        grid = new Uint32Array(gridW * gridH);
+
+        imgData = ctx.createImageData(gridW, gridH);
+        imgBuf32 = new Uint32Array(imgData.data.buffer);
+        imgBuf32.fill(BG_COLOR32);
+
+        // Preserve previous sand grains upon resize
+        if (oldGrid && oldW && oldH) {
+          const dy = gridH - oldH;
+          const minW = Math.min(oldW, gridW);
+          for (let y = 0; y < oldH; y++) {
+            const ny = y + dy;
+            if (ny < 0 || ny >= gridH) continue;
+            for (let x = 0; x < minW; x++) {
+              const val = oldGrid[y * oldW + x];
+              if (val !== 0) {
+                grid[ny * gridW + x] = val;
+                imgBuf32[ny * gridW + x] = val;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // -------------------------------------------------------------
+    // Sand Cellular Automata Simulation
+    // -------------------------------------------------------------
+    let isPouring = false;
+    let pointerX = window.innerWidth / 2;
+    let pointerY = window.innerHeight / 3;
+    let lastPointerX = pointerX;
+    let lastPointerY = pointerY;
+
+    function spawnSand(px, py, count) {
+      const gx = Math.floor(px / CELL_SCALE);
+      const gy = Math.floor(py / CELL_SCALE);
+      const baseRgb = hexToRgb(currentColorHex);
+
+      if (gy < activeMinY) activeMinY = Math.max(0, gy - 2);
+
+      for (let i = 0; i < count; i++) {
+        const ox = gx + Math.floor((Math.random() - 0.5) * 6);
+        const oy = gy + Math.floor((Math.random() - 0.5) * 3);
+
+        if (ox >= 0 && ox < gridW && oy >= 0 && oy < gridH) {
+          const idx = oy * gridW + ox;
+          if (grid[idx] === 0) {
+            // Subtle mineral noise for realistic sand grain texture
+            const noise = (Math.random() - 0.5) * 22;
+            const r = Math.max(0, Math.min(255, Math.round(baseRgb.r + noise)));
+            const g = Math.max(0, Math.min(255, Math.round(baseRgb.g + noise * 0.9)));
+            const b = Math.max(0, Math.min(255, Math.round(baseRgb.b + noise * 0.8)));
+            const color32 = rgbToColor32(r, g, b);
+
+            grid[idx] = color32;
+            imgBuf32[idx] = color32;
+
+            if (oy < activeMinY) activeMinY = oy;
+          }
+        }
+      }
+    }
+
+    function stepSimulation(leftToRight) {
+      let movedCount = 0;
+      let nextMinY = gridH - 1;
+
+      for (let y = gridH - 2; y >= activeMinY; y--) {
+        const row = y * gridW;
+        const nextRow = (y + 1) * gridW;
+
+        const startX = leftToRight ? 0 : gridW - 1;
+        const endX = leftToRight ? gridW : -1;
+        const stepX = leftToRight ? 1 : -1;
+
+        for (let x = startX; x !== endX; x += stepX) {
+          const idx = row + x;
+          const color = grid[idx];
+          if (color === 0) continue;
+
+          if (y < nextMinY) nextMinY = y;
+
+          // 1. Straight down
+          if (grid[nextRow + x] === 0) {
+            grid[nextRow + x] = color;
+            imgBuf32[nextRow + x] = color;
+            grid[idx] = 0;
+            imgBuf32[idx] = BG_COLOR32;
+            movedCount++;
+            continue;
+          }
+
+          // 2. Diagonals (randomize direction to prevent bias)
+          const preferLeft = Math.random() < 0.5;
+          const d1 = preferLeft ? -1 : 1;
+          const d2 = -d1;
+
+          const x1 = x + d1;
+          const x2 = x + d2;
+
+          if (x1 >= 0 && x1 < gridW && grid[nextRow + x1] === 0) {
+            grid[nextRow + x1] = color;
+            imgBuf32[nextRow + x1] = color;
+            grid[idx] = 0;
+            imgBuf32[idx] = BG_COLOR32;
+            movedCount++;
+            continue;
+          }
+
+          if (x2 >= 0 && x2 < gridW && grid[nextRow + x2] === 0) {
+            grid[nextRow + x2] = color;
+            imgBuf32[nextRow + x2] = color;
+            grid[idx] = 0;
+            imgBuf32[idx] = BG_COLOR32;
+            movedCount++;
+            continue;
+          }
+
+          // 3. Natural angle of repose (~35°) slope sliding
+          const x1_far = x + d1 * 2;
+          const x2_far = x + d2 * 2;
+
+          if (x1_far >= 0 && x1_far < gridW && grid[row + d1] === 0 && grid[nextRow + x1_far] === 0) {
+            grid[nextRow + x1_far] = color;
+            imgBuf32[nextRow + x1_far] = color;
+            grid[idx] = 0;
+            imgBuf32[idx] = BG_COLOR32;
+            movedCount++;
+            continue;
+          }
+
+          if (x2_far >= 0 && x2_far < gridW && grid[row + d2] === 0 && grid[nextRow + x2_far] === 0) {
+            grid[nextRow + x2_far] = color;
+            imgBuf32[nextRow + x2_far] = color;
+            grid[idx] = 0;
+            imgBuf32[idx] = BG_COLOR32;
+            movedCount++;
+            continue;
+          }
+        }
+      }
+
+      activeMinY = Math.max(0, nextMinY - 1);
+      return movedCount;
+    }
+
+    // Main animation & render loop
+    function render() {
+      let frameMoved = 0;
+
+      // Spawn sand along movement path
+      if (isPouring) {
+        if (hint) hint.style.opacity = '0';
+
+        // Interpolate between last pointer and current pointer for silky unbroken pouring
+        const dx = pointerX - lastPointerX;
+        const dy = pointerY - lastPointerY;
+        const dist = Math.hypot(dx, dy);
+        const steps = Math.min(6, Math.max(1, Math.floor(dist / 8)));
+
+        for (let s = 1; s <= steps; s++) {
+          const t = s / steps;
+          const ix = lastPointerX + dx * t;
+          const iy = lastPointerY + dy * t;
+          spawnSand(ix, iy, Math.ceil(18 / steps));
+        }
+
+        lastPointerX = pointerX;
+        lastPointerY = pointerY;
+      } else {
+        lastPointerX = pointerX;
+        lastPointerY = pointerY;
+      }
+
+      // Physics sub-stepping (3 steps per 60fps frame = 180 cells/sec natural sand cascade)
+      const SUB_STEPS = 3;
+      for (let s = 0; s < SUB_STEPS; s++) {
+        const leftToRight = (simTick + s) % 2 === 0;
+        frameMoved += stepSimulation(leftToRight);
+      }
+      simTick++;
+
+      // Modulate audio volume
+      setPouringAudio(isPouring || frameMoved > 10);
+
+      // Blit entire canvas buffer in a single native operation
+      ctx.putImageData(imgData, 0, 0);
+
+      requestAnimationFrame(render);
+    }
+
+    requestAnimationFrame(render);
+
+    // -------------------------------------------------------------
+    // Pointer / Touch Handling
+    // -------------------------------------------------------------
+    function updateNozzle(x, y) {
+      pointerX = x;
+      pointerY = y;
+      nozzleTip.style.left = x + 'px';
+      nozzleTip.style.top = y + 'px';
+      nozzleTip.style.backgroundColor = currentColorHex;
+      nozzleTip.style.display = 'block';
+    }
+
+    window.addEventListener('pointerdown', (e) => {
+      initAudio();
+      // Ignore clicks on header and palette bar
+      if (e.target.closest('header') || e.target.closest('#palette-bar') || e.target.closest('#palette-modal')) {
+        return;
+      }
+      isPouring = true;
+      updateNozzle(e.clientX, e.clientY);
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      updateNozzle(e.clientX, e.clientY);
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      isPouring = false;
+    });
+
+    window.addEventListener('pointercancel', (e) => {
+      isPouring = false;
+    });
+
+    // -------------------------------------------------------------
+    // UI Controls & Palette Management
+    // -------------------------------------------------------------
+    const btnSound = document.getElementById('btn-sound');
+    const btnClear = document.getElementById('btn-clear');
+    const btnSave = document.getElementById('btn-save');
+    const swatchesContainer = document.getElementById('swatches');
+    const customColorInput = document.getElementById('custom-color-input');
+    const btnOpenPalettes = document.getElementById('btn-open-palettes');
+    const paletteLabel = document.getElementById('palette-label');
+    const paletteModal = document.getElementById('palette-modal');
+    const paletteList = document.getElementById('palette-list');
+
+    // Build Palette Selector Modal List
+    PALETTES.forEach((pal, idx) => {
+      const opt = document.createElement('button');
+      opt.className = 'palette-option' + (idx === currentPaletteIndex ? ' active-preset' : '');
+      opt.innerHTML = `
+        <span class="palette-name">${pal.name}</span>
+        <div class="palette-preview">
+          ${pal.colors.map(c => `<div class="palette-mini-dot" style="background:${c}"></div>`).join('')}
+        </div>
+      `;
+      opt.addEventListener('click', () => {
+        selectPalette(idx);
+        paletteModal.classList.remove('show');
+      });
+      paletteList.appendChild(opt);
+    });
+
+    function selectPalette(idx) {
+      currentPaletteIndex = idx;
+      const pal = PALETTES[idx];
+      paletteLabel.textContent = pal.name;
+
+      document.querySelectorAll('.palette-option').forEach((el, i) => {
+        el.classList.toggle('active-preset', i === idx);
+      });
+
+      renderSwatches();
+      selectColor(pal.colors[Math.min(2, pal.colors.length - 1)]);
+    }
+
+    function renderSwatches() {
+      swatchesContainer.innerHTML = '';
+      const pal = PALETTES[currentPaletteIndex];
+      pal.colors.forEach((c) => {
+        const sw = document.createElement('div');
+        sw.className = 'swatch' + (c.toLowerCase() === currentColorHex.toLowerCase() ? ' selected' : '');
+        sw.style.backgroundColor = c;
+        sw.addEventListener('click', () => selectColor(c));
+        swatchesContainer.appendChild(sw);
+      });
+    }
+
+    function selectColor(hex) {
+      currentColorHex = hex;
+      customColorInput.value = hex;
+      updateNozzle(pointerX, pointerY);
+
+      document.querySelectorAll('.swatch').forEach(sw => {
+        const bg = sw.style.backgroundColor;
+        // Compare hex / rgb
+        const rgb = hexToRgb(hex);
+        const match = bg.includes(`${rgb.r}, ${rgb.g}, ${rgb.b}`) || bg === hex;
+        sw.classList.toggle('selected', match);
+      });
+    }
+
+    btnOpenPalettes.addEventListener('click', (e) => {
+      e.stopPropagation();
+      paletteModal.classList.toggle('show');
+    });
+
+    window.addEventListener('click', (e) => {
+      if (!e.target.closest('#palette-modal') && !e.target.closest('#btn-open-palettes')) {
+        paletteModal.classList.remove('show');
+      }
+    });
+
+    customColorInput.addEventListener('input', (e) => {
+      selectColor(e.target.value);
+    });
+
+    // Sound toggle
+    btnSound.addEventListener('click', () => {
+      initAudio();
+      soundEnabled = !soundEnabled;
+      btnSound.textContent = soundEnabled ? 'Sound: On' : 'Sound: Off';
+      btnSound.classList.toggle('active', soundEnabled);
+      if (!soundEnabled && sandGainNode && audioCtx) {
+        sandGainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+      }
+    });
+
+    // Clear Canvas
+    btnClear.addEventListener('click', () => {
+      grid.fill(0);
+      imgBuf32.fill(BG_COLOR32);
+      activeMinY = 0;
+      if (hint) hint.style.opacity = '1';
+    });
+
+    // Save Artwork as High-Resolution PNG
+    btnSave.addEventListener('click', () => {
+      // Create high-res export canvas
+      const exportCanvas = document.createElement('canvas');
+      exportCanvas.width = window.innerWidth;
+      exportCanvas.height = window.innerHeight;
+      const exportCtx = exportCanvas.getContext('2d');
+
+      exportCtx.imageSmoothingEnabled = false;
+      exportCtx.drawImage(canvas, 0, 0, exportCanvas.width, exportCanvas.height);
+
+      const a = document.createElement('a');
+      a.download = `sand-art-${Date.now()}.png`;
+      a.href = exportCanvas.toDataURL('image/png');
+      a.click();
+    });
+
+    // Initialize swatches
+    renderSwatches();
+    selectColor(PALETTES[0].colors[2]);
+  </script>
+</body>
+</html>

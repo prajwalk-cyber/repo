@@ -1,0 +1,147 @@
+{
+  "status": "ok",
+  "stickers": [
+    {
+      "name": "Attendance Warning",
+      "path": "/static/stickers/attendance_warning.svg",
+      "category": "Campus"
+    },
+    {
+      "name": "Bunk Class",
+      "path": "/static/stickers/bunk_class.svg",
+      "category": "Campus"
+    },
+    {
+      "name": "Canteen Chai",
+      "path": "/static/stickers/canteen_chai.svg",
+      "category": "Campus"
+    },
+    {
+      "name": "Capybara Chill",
+      "path": "/static/stickers/capybara_chill.svg",
+      "category": "Mascots"
+    },
+    {
+      "name": "Cat Vibing",
+      "path": "/static/stickers/cat_vibing.svg",
+      "category": "Mascots"
+    },
+    {
+      "name": "Chad Gigachad",
+      "path": "/static/stickers/chad_gigachad.svg",
+      "category": "Reactions"
+    },
+    {
+      "name": "Clown Circus",
+      "path": "/static/stickers/clown_circus.svg",
+      "category": "Reactions"
+    },
+    {
+      "name": "Code Bug 404",
+      "path": "/static/stickers/code_bug_404.svg",
+      "category": "Campus"
+    },
+    {
+      "name": "Coffee Fuel",
+      "path": "/static/stickers/coffee_fuel.svg",
+      "category": "Campus"
+    },
+    {
+      "name": "Crying Laughing",
+      "path": "/static/stickers/crying_laughing.svg",
+      "category": "Reactions"
+    },
+    {
+      "name": "Degree Loading",
+      "path": "/static/stickers/degree_loading.svg",
+      "category": "Campus"
+    },
+    {
+      "name": "Doge Secret",
+      "path": "/static/stickers/doge_secret.svg",
+      "category": "Mascots"
+    },
+    {
+      "name": "Fire",
+      "path": "/static/stickers/fire.svg",
+      "category": "Reactions"
+    },
+    {
+      "name": "Heart Glow",
+      "path": "/static/stickers/heart_glow.svg",
+      "category": "Reactions"
+    },
+    {
+      "name": "Mindblown",
+      "path": "/static/stickers/mindblown.svg",
+      "category": "Reactions"
+    },
+    {
+      "name": "Party Tada",
+      "path": "/static/stickers/party_tada.svg",
+      "category": "Reactions"
+    },
+    {
+      "name": "Popcorn Drama",
+      "path": "/static/stickers/popcorn_drama.svg",
+      "category": "Reactions"
+    },
+    {
+      "name": "Skull Dead",
+      "path": "/static/stickers/skull_dead.svg",
+      "category": "Reactions"
+    },
+    {
+      "name": "Sus Impostor",
+      "path": "/static/stickers/sus_impostor.svg",
+      "category": "Reactions"
+    },
+    {
+      "name": "Thumbs Up Seal",
+      "path": "/static/stickers/thumbs_up_seal.svg",
+      "category": "Reactions"
+    }
+  ],
+  "gifs": [
+    {
+      "name": "Frog Nod",
+      "path": "/static/gifs/frog_nod.gif"
+    },
+    {
+      "name": "Heartbeat",
+      "path": "/static/gifs/heartbeat.gif"
+    },
+    {
+      "name": "Hype Fire",
+      "path": "/static/gifs/hype_fire.gif"
+    },
+    {
+      "name": "Matrix Code",
+      "path": "/static/gifs/matrix_code.gif"
+    },
+    {
+      "name": "Party",
+      "path": "/static/gifs/party.gif"
+    },
+    {
+      "name": "Popcat",
+      "path": "/static/gifs/popcat.gif"
+    },
+    {
+      "name": "Rainbow Pulse",
+      "path": "/static/gifs/rainbow_pulse.gif"
+    },
+    {
+      "name": "Siren Alert",
+      "path": "/static/gifs/siren_alert.gif"
+    },
+    {
+      "name": "Thumbs Up",
+      "path": "/static/gifs/thumbs_up.gif"
+    },
+    {
+      "name": "Typing Dots",
+      "path": "/static/gifs/typing_dots.gif"
+    }
+  ]
+}

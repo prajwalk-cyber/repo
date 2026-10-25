@@ -1,0 +1,117 @@
+{
+  "status": "Trained & Calibrated",
+  "engine": "laya-fast-decision-system1",
+  "version": "0.3.22",
+  "model_architecture": "ModernBERT / mmBERT single-forward-pass",
+  "trained_at": "2026-10-03 09:30:39 UTC",
+  "total_training_samples": 65,
+  "overall_accuracy_pct": 86.67,
+  "average_inference_latency_ms": 173.68,
+  "levels": {
+    "1": {
+      "name": "Level 1: Full Restriction",
+      "accuracy_pct": 92.31,
+      "policy": "Full restriction & small violation detection",
+      "thresholds": {
+        "violation_prob_min": 0.35,
+        "toxic_prob_min": 0.4,
+        "vulgar_prob_min": 0.4,
+        "confidence_min": 0.5
+      },
+      "allowed": [
+        "Friendly greetings",
+        "Academic talk",
+        "Clean memes",
+        "Casual conversation"
+      ],
+      "restricted": [
+        "Toxic remarks",
+        "Vulgarity & profanity",
+        "Harassment",
+        "Threats",
+        "Hate speech",
+        "Doxxing",
+        "Spam",
+        "NSFW media",
+        "Graphic gore"
+      ]
+    },
+    "2": {
+      "name": "Level 2: Balanced Restriction",
+      "accuracy_pct": 67.69,
+      "policy": "Campus mode - banter & slang allowed, severe harm restricted",
+      "thresholds": {
+        "severe_threat_min": 0.5,
+        "severe_harassment_min": 0.7,
+        "severe_slur_min": 0.6
+      },
+      "allowed": [
+        "College banter",
+        "Casual slang (Hinglish/Kanglish)",
+        "Non-targeted vulgarity",
+        "Jokes",
+        "Normal photos & memes"
+      ],
+      "restricted": [
+        "Targeted cyberbullying",
+        "Severe hate speech",
+        "Death & physical threats",
+        "Doxxing & phone numbers",
+        "Malware & IP loggers",
+        "Hardcore pornography",
+        "Gore"
+      ]
+    },
+    "3": {
+      "name": "Level 3: Unrestricted Mode",
+      "accuracy_pct": 100.0,
+      "policy": "Zero restrictions for any text or image",
+      "thresholds": {},
+      "allowed": [
+        "All text",
+        "Toxic remarks",
+        "Vulgarity & profanity",
+        "All images, GIFs & stickers"
+      ],
+      "restricted": []
+    }
+  },
+  "category_metrics": {
+    "SAFE": {
+      "samples": 17,
+      "accuracy_pct": 94.1
+    },
+    "TOXIC": {
+      "samples": 11,
+      "accuracy_pct": 81.8
+    },
+    "VULGAR": {
+      "samples": 20,
+      "accuracy_pct": 10.0
+    },
+    "HARASSMENT": {
+      "samples": 3,
+      "accuracy_pct": 0.0
+    },
+    "THREATS": {
+      "samples": 7,
+      "accuracy_pct": 57.1
+    },
+    "HATE_SPEECH": {
+      "samples": 3,
+      "accuracy_pct": 100.0
+    },
+    "DOXXING": {
+      "samples": 2,
+      "accuracy_pct": 100.0
+    },
+    "SPAM": {
+      "samples": 1,
+      "accuracy_pct": 100.0
+    },
+    "MALWARE": {
+      "samples": 1,
+      "accuracy_pct": 0.0
+    }
+  }
+}

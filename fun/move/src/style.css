@@ -1,0 +1,141 @@
+body.bg-a { 
+  background: url(../assets/bg.gif);
+}
+body.bg-b { 
+  background: #fff;
+}
+html { 
+  /* height: 100%; */
+}
+body {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  /* height: 100%; */
+
+  background-color: rgb(224,255,233);
+  background-image: -o-linear-gradient(bottom, rgb(255,229,237) 0%, rgb(224,255,233) 100%);
+  background-image: -moz-linear-gradient(bottom, rgb(255,229,237) 0%, rgb(224,255,233) 100%);
+  background-image: -webkit-linear-gradient(bottom, rgb(255,229,237) 0%, rgb(224,255,233) 100%);
+  background-image: -ms-linear-gradient(bottom, rgb(255,229,237) 0%, rgb(224,255,233) 100%);
+  background-image: linear-gradient(bottom, rgb(255,229,237) 0%, rgb(224,255,233) 100%);
+
+  touch-action: none;
+}
+
+canvas { 
+  display: block;
+}
+
+
+#compat { 
+  display: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  font: bold italic 150px serif;
+  text-shadow: 0 3px 0 rgba(0,0,0,0.15);
+  padding: 20px 40px;
+  color: #fff;
+  z-index: 2;
+  pointer-events: none;
+}
+
+@-webkit-keyframes shake {
+    0% { left: 30px; }
+    50% { left: 0; }
+    100% { left: 30px; }
+}
+
+@-moz-keyframes shake {
+    0% { left: 30px; }
+    50% { left: 0; }
+    100% { left: 30px; }
+}
+
+@keyframes shake {
+    0% { left: 30px; }
+    50% { left: 0; }
+    100% { left: 30px; }
+}
+
+#shake { 
+  word-break: break-word;
+  bottom: 0;
+  right: 0;
+  display: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  font: bold italic 110px serif;
+  text-shadow: 0 3px 0 rgba(0,0,0,0.15);
+  padding: 20px 40px;
+  color: #fff;
+  z-index: 2;
+  pointer-events: none;
+  -webkit-animation-direction: normal;
+  -webkit-animation-duration: 0.2s;
+  -webkit-animation-iteration-count: infinite;
+  -webkit-animation-name: shake;
+  -webkit-animation-timing-function: ease;
+  -moz-animation-direction: normal;
+  -moz-animation-duration: 0.2s;
+  -moz-animation-iteration-count: infinite;
+  -moz-animation-name: shake;
+  -moz-animation-timing-function: ease;
+  animation-direction: normal;
+  animation-duration: 0.2s;
+  animation-iteration-count: infinite;
+  animation-name: shake;
+  animation-timing-function: ease;
+}
+
+#enquiries { 
+  position: absolute;
+  top: 15px;
+  right: 20px;
+  z-index: 3;
+}
+#enquiries a {
+  display: inline-block;
+  padding: 8px 14px;
+  text-decoration: none;
+  border-radius: 999px;
+  font: bold 12px sans-serif;
+  color: black;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  transition: all 0.2s ease;
+}
+#enquiries a:hover {
+  background-color: #000;
+  color: #fff;
+}
+
+@media (max-width: 768px) {
+  html, body {
+    width: 100vw;
+    height: 100dvh;
+    overscroll-behavior: none;
+  }
+  canvas {
+    width: 100vw;
+    height: 100dvh;
+  }
+  #enquiries {
+    top: max(12px, env(safe-area-inset-top));
+    right: max(14px, env(safe-area-inset-right));
+  }
+  #enquiries a {
+    padding: 7px 12px;
+    font-size: 11px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #shake {
+    font-size: clamp(32px, 10vw, 56px);
+    padding: 16px 20px;
+  }
+}
+

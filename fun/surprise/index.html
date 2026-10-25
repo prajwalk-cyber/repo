@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate"/>
+  <meta http-equiv="pragma" content="no-cache"/>
+  <meta http-equiv="expires" content="0"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover"/>
+  <title>Surprise // AfterClass Games</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/afterclass-logo.svg?v=3"/>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=3"/>
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png?v=3"/>
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png?v=3"/>
+  <script src="/assets/game-telemetry.js" data-game="surprise"></script>
+
+  <!-- D3 and Original KoalasToTheMax Engine -->
+  <script type="text/javascript" src="/surprise/d3.min.js"></script>
+  <script type="text/javascript" src="/surprise/koala.js?v=5"></script>
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #ffffff;
+      color: #111111;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: crosshair;
+    }
+
+    /* Ambient background */
+    .ambient-bg {
+      display: none;
+    }
+
+    /* Header Nav */
+    header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      padding: clamp(14px, 2.5vw, 24px) clamp(18px, 3.5vw, 36px);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 50;
+      pointer-events: none;
+    }
+
+    .nav-left, .nav-right {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn-nav {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: #333333;
+      text-decoration: none;
+      font-size: clamp(13px, 1.8vw, 15px);
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.05);
+      border: 1px solid rgba(0, 0, 0, 0.12);
+      backdrop-filter: blur(8px);
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .btn-nav:hover {
+      color: #ffffff;
+      background: #000000;
+      border-color: #000000;
+      transform: translateY(-1px);
+    }
+
+    .btn-nav:active {
+      transform: translateY(1px);
+    }
+
+    /* Main Container (Strictly NO borders) */
+    #center {
+      position: relative;
+      z-index: 5;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #dots {
+      width: min(88vw, 82vh, 512px);
+      height: min(88vw, 82vh, 512px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* SVG elements: NO border, crisp circles */
+    svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    circle {
+      pointer-events: none;
+      shape-rendering: geometricPrecision;
+    }
+
+    /* Hint at bottom */
+    #hint {
+      position: fixed;
+      bottom: clamp(16px, 3vh, 28px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      font-size: clamp(12px, 1.5vw, 14px);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+      transition: opacity 0.5s ease;
+    }
+
+    /* Completion banner */
+    #completion-banner {
+      position: fixed;
+      bottom: clamp(60px, 8vh, 80px);
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 22px;
+      background: rgba(0, 0, 0, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 999px;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    #completion-banner.show {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .banner-text {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      color: #fff;
+    }
+
+    .btn-next {
+      background: #ffffff;
+      color: #000000;
+      border: none;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 0.5px;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    .btn-next:hover {
+      opacity: 0.9;
+      transform: scale(1.05);
+    }
+
+    /* Loading overlay */
+    #loader {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #ffffff;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    .spinner {
+      width: 42px;
+      height: 42px;
+      border: 3px solid rgba(0, 0, 0, 0.1);
+      border-top-color: #000000;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-bottom: 16px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .loader-text {
+      font-size: 13px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: rgba(0, 0, 0, 0.6);
+    }
+
+    /* Mobile Phone View Optimization */
+    @media (max-width: 768px) {
+      header {
+        padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+      }
+      .nav-left, .nav-right {
+        gap: 6px;
+      }
+      .btn-nav {
+        padding: 6px 12px;
+        font-size: 11.5px;
+        letter-spacing: 0.2px;
+      }
+      #dots {
+        width: min(92vw, 76vh, 480px);
+        height: min(92vw, 76vh, 480px);
+      }
+      #hint {
+        bottom: max(14px, env(safe-area-inset-bottom));
+        font-size: 11px;
+        width: 90vw;
+        text-align: center;
+      }
+      #completion-banner {
+        bottom: max(56px, calc(env(safe-area-inset-bottom) + 48px));
+        max-width: 92vw;
+        padding: 8px 16px;
+      }
+      .banner-text {
+        font-size: 12.5px;
+      }
+      .btn-next {
+        padding: 5px 12px;
+        font-size: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-bg"></div>
+
+  <header>
+    <div class="nav-left">
+      <a href="/" class="btn-nav" title="Back to Games">← Games</a>
+    </div>
+    <div class="nav-right">
+      <button id="btn-sound" class="btn-nav" title="Toggle sound">Sound: On</button>
+      <button id="btn-shuffle" class="btn-nav" title="Random Surprise Photo">Next Surprise ↻</button>
+    </div>
+  </header>
+
+  <div id="center">
+    <div id="dots"></div>
+  </div>
+
+  <div id="hint">Hover or swipe over the circle to reveal</div>
+
+  <div id="completion-banner">
+    <span class="banner-text">✨ Surprise Revealed!</span>
+    <button id="btn-banner-next" class="btn-next">Next Photo</button>
+  </div>
+
+  <div id="loader">
+    <div class="spinner"></div>
+    <div class="loader-text">Loading Surprise...</div>
+  </div>
+
+  <img id="preload-img" src="images/AmrishPuri.jpg" style="position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px;"/>
+
+  <script>
+    // Audio synthesis for bubble pops
+    let audioCtx = null;
+    let soundEnabled = true;
+    let lastPopTime = 0;
+
+    window.playPop = function(layer) {
+      if (!soundEnabled) return;
+      const now = performance.now();
+      // Throttle audio triggers to avoid Web Audio oscillator flooding during rapid sweeps
+      if (now - lastPopTime < 20) return;
+      lastPopTime = now;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+
+        // Frequency increases as circles get smaller
+        const baseFreq = 260 + (layer || 0) * 70;
+        osc.frequency.setValueAtTime(baseFreq, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.5, audioCtx.currentTime + 0.035);
+
+        gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.035);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.04);
+      } catch (e) {}
+    };
+
+    // Auto-discover images & pick one random
+    const defaultImages = [
+      'images/AmrishPuri.jpg',
+      'images/Xerox.jpg',
+      'images/baby.jpg',
+      'images/baby2.jpg',
+      'images/baby3.jpg',
+      'images/bean.jpg',
+      'images/daya.webp',
+      'images/haha.jpg',
+      'images/jhony.jpg',
+      'images/jogendar.jpg',
+      'images/kiss.jpg',
+      'images/monkey1.jpg',
+      'images/monkey2.jpg',
+      'images/monkey3.jpg',
+      'images/salman.jpg',
+      'images/scare.webp',
+      'images/sharukh.png',
+      'images/think.jpg'
+    ];
+    let imageList = defaultImages;
+    let currentImageIndex = 0;
+    let rendered = false;
+
+    async function fetchImages() {
+      const candidates = [
+        'images/images.json',
+        '/fun/surprise/images/images.json',
+        '/surprise/images/images.json'
+      ];
+      for (const url of candidates) {
+        try {
+          const res = await fetch(url, { cache: 'no-store' });
+          if (res.ok) {
+            const list = await res.json();
+            if (Array.isArray(list) && list.length > 0) return list;
+          }
+        } catch (e) {}
+      }
+      return defaultImages;
+    }
+
+    const loader = document.getElementById('loader');
+    const hint = document.getElementById('hint');
+    const completionBanner = document.getElementById('completion-banner');
+    const btnShuffle = document.getElementById('btn-shuffle');
+    const btnBannerNext = document.getElementById('btn-banner-next');
+    const btnSound = document.getElementById('btn-sound');
+
+    function renderSurpriseImage(img) {
+      rendered = true;
+      if (loader) {
+        loader.style.opacity = '0';
+        loader.style.pointerEvents = 'none';
+      }
+      if (completionBanner) completionBanner.classList.remove('show');
+      if (hint) hint.style.opacity = '1';
+
+      try {
+        // Run the original Koala circle building engine!
+        const colorData = koala.loadImage(img);
+        koala.makeCircles('#dots', colorData, function(type, val) {
+          if ((type === 'PercentClear' && val >= 85) || (type === 'LayerClear' && val === 0)) {
+            if (completionBanner) completionBanner.classList.add('show');
+            if (hint) hint.style.opacity = '0';
+          }
+        });
+      } catch (err) {
+        console.error("renderSurpriseImage error:", err);
+      }
+    }
+
+    async function loadSurprise() {
+      let loaderTimer = setTimeout(() => {
+        if (loader) {
+          loader.style.opacity = '1';
+          loader.style.pointerEvents = 'auto';
+        }
+      }, 250);
+
+      // Refresh list to detect any newly added photos in real time
+      const freshList = await fetchImages();
+      if (freshList && freshList.length > 0) {
+        imageList = freshList;
+      }
+
+      // Pick one random image
+      if (imageList.length > 1) {
+        let rand;
+        do {
+          rand = Math.floor(Math.random() * imageList.length);
+        } while (rand === currentImageIndex && imageList.length > 1);
+        currentImageIndex = rand;
+      } else {
+        currentImageIndex = 0;
+      }
+
+      let imgUrl = imageList[currentImageIndex];
+      if (imgUrl.startsWith('/surprise/images/')) {
+        imgUrl = imgUrl.replace('/surprise/images/', 'images/');
+      } else if (imgUrl.startsWith('/fun/surprise/images/')) {
+        imgUrl = imgUrl.replace('/fun/surprise/images/', 'images/');
+      }
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+
+      img.onload = function() {
+        clearTimeout(loaderTimer);
+        renderSurpriseImage(img);
+      };
+
+      img.onerror = function() {
+        clearTimeout(loaderTimer);
+        if (loader) {
+          loader.style.opacity = '1';
+          loader.innerHTML = '<div class="loader-text">Failed to load photo. Tap Next Surprise.</div>';
+        }
+      };
+
+      img.src = imgUrl + (imgUrl.indexOf('?') >= 0 ? '&' : '?') + 'v=' + Date.now();
+    }
+
+    // Robust Controls Binding (handles both desktop clicks and mobile touches)
+    function bindTap(el, fn) {
+      if (!el) return;
+      el.addEventListener('click', fn);
+      el.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        fn(e);
+      }, { passive: false });
+    }
+
+    bindTap(btnShuffle, () => loadSurprise());
+    bindTap(btnBannerNext, () => loadSurprise());
+    bindTap(btnSound, () => {
+      soundEnabled = !soundEnabled;
+      btnSound.textContent = soundEnabled ? 'Sound: On' : 'Sound: Off';
+    });
+
+    const backBtn = document.querySelector('.nav-left a');
+    if (backBtn) {
+      backBtn.addEventListener('touchend', (e) => {
+        window.location.href = backBtn.getAttribute('href') || '/';
+      });
+    }
+
+    // Start immediately
+    function init() {
+      const preloadImg = document.getElementById('preload-img');
+      if (preloadImg && preloadImg.complete && preloadImg.naturalWidth > 0) {
+        renderSurpriseImage(preloadImg);
+      } else if (preloadImg) {
+        preloadImg.onload = () => {
+          if (!rendered) renderSurpriseImage(preloadImg);
+        };
+        preloadImg.onerror = () => loadSurprise();
+      } else {
+        loadSurprise();
+      }
+
+      // Concurrently discover any extra uploaded photos
+      fetchImages().then(list => {
+        if (list && list.length > 0) {
+          imageList = list;
+        }
+      });
+    }
+
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  </script>
+</body>
+</html>

@@ -50,8 +50,14 @@ app = FastAPI(title="AnonChat", docs_url=None, redoc_url=None, openapi_url=None)
 # Compression Middleware
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
-# CORS restricted strictly to approved domains, Cloudflare Pages, tunnels, and local development
-ALLOWED_CORS_ORIGIN_REGEX = r"^(https?://(localhost|127\.0\.0\.1)(:\d+)?|https://([a-zA-Z0-9-]+\.)*(afterclass\.bond|trycloudflare\.com|pages\.dev|cloudflarepages\.com))$"
+# CORS configuration supporting approved domains, Cloudflare Pages, tunnels, LAN/Wi-Fi/hotspot IPs, and local dev
+ALLOWED_CORS_ORIGIN_REGEX = (
+    r"^(https?://(localhost|127\.0\.0\.1|\[::1\]|::1|"
+    r"\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})"
+    r"(:\d+)?|"
+    r"https://([a-zA-Z0-9-]+\.)*(afterclass\.bond|trycloudflare\.com|pages\.dev|cloudflarepages\.com)|"
+    r"capacitor://localhost|ionic://localhost|http://localhost|null)$"
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -99,7 +105,7 @@ failed_login_attempts: Dict[str, List[float]] = defaultdict(list)
 upload_tracker: Dict[str, List[float]] = defaultdict(list)
 
 # Feature flags & release toggles
-PREMIUM_FEATURES_ENABLED = False  # Temporarily disabled; returning in upcoming update
+PREMIUM_FEATURES_ENABLED = True  # Enabled for Option A VIP & Premium accounts
 
 # Cyber security pentesting tools & vulnerability scanners user-agent signatures
 PENTEST_UA_RE = re.compile(
@@ -361,10 +367,12 @@ def resolve_client_identity(
     session_id: str = "",
     requested_pid: Optional[str] = None,
     requested_wallet: Optional[str] = None,
-    body_data: Optional[dict] = None
+    body_data: Optional[dict] = None,
+    vip_token: Optional[str] = None
 ) -> Tuple[str, dict, bool, list, Optional[dict]]:
     """
     Identity resolver:
+    0. Active VIP Account check (Option A: Anonymous Username + Password session token)
     1. Active VIP / Premium check (by requested_pid, requested_wallet, IPv6 /64 subnet, or IP)
     2. Deterministic anonymous identity derived from client IP + session_id (changes on fresh session / refresh)
     """
@@ -373,6 +381,14 @@ def resolve_client_identity(
             client_ip = get_client_ip(request)
         if not session_id:
             session_id = request.query_params.get("session_id") or request.cookies.get("session_id") or ""
+        if not vip_token:
+            vip_token = (
+                request.cookies.get("vip_session_token")
+                or request.headers.get("x-vip-token")
+                or request.query_params.get("vip_token")
+                or (body_data.get("vip_token") if body_data else None)
+                or ""
+            )
         if requested_pid is None:
             requested_pid = (
                 request.headers.get("x-anon-public-id")
@@ -388,11 +404,52 @@ def resolve_client_identity(
                 or (body_data.get("wallet_address") if body_data else None)
                 or ""
             )
+    elif body_data and not vip_token:
+        vip_token = body_data.get("vip_token") or ""
 
+    clean_token = (vip_token or "").strip()
     clean_pid = (requested_pid or "").strip()
     clean_wallet = (requested_wallet or "").strip().lower()
 
-    # 1. Check for active premium user
+    # 0. Check Option A VIP session token (Static handle, avatar & public_id across all networks)
+    if clean_token:
+        vip_acc = database.get_premium_account_by_token(clean_token)
+        if vip_acc:
+            public_id = vip_acc["reserved_public_id"]
+            animal = animal_avatars.get_animal_for_public_id(
+                public_id,
+                reserved_handle=vip_acc["reserved_handle"],
+                reserved_avatar=vip_acc["reserved_avatar"],
+                reserved_animal_name=vip_acc.get("reserved_animal_name")
+            )
+            return public_id, animal, True, vip_acc.get("features_list", ["vip", "persistent_room", "custom_group"]), vip_acc
+
+    # 0b. If requested_pid is a static VIP public ID
+    if clean_pid and clean_pid.startswith("vip_"):
+        try:
+            conn = database.get_db_connection()
+            cur = conn.cursor()
+            now_iso = datetime.utcnow().isoformat()
+            cur.execute("SELECT * FROM premium_accounts WHERE reserved_public_id = ? AND expires_at > ?", (clean_pid, now_iso))
+            row = cur.fetchone()
+            conn.close()
+            if row:
+                vip_acc = dict(row)
+                try:
+                    vip_acc["features_list"] = json.loads(vip_acc["features"]) if vip_acc.get("features") else ["vip"]
+                except Exception:
+                    vip_acc["features_list"] = ["vip"]
+                animal = animal_avatars.get_animal_for_public_id(
+                    clean_pid,
+                    reserved_handle=vip_acc["reserved_handle"],
+                    reserved_avatar=vip_acc["reserved_avatar"],
+                    reserved_animal_name=vip_acc.get("reserved_animal_name")
+                )
+                return clean_pid, animal, True, vip_acc["features_list"], vip_acc
+        except Exception:
+            pass
+
+    # 1. Check for active premium user (legacy wallet / IP check)
     prem = database.get_active_premium(ip=client_ip, wallet_address=clean_wallet, public_id=clean_pid)
     if prem:
         public_id = prem["reserved_public_id"]
@@ -404,7 +461,7 @@ def resolve_client_identity(
         )
         return public_id, animal, True, prem.get("features_list", []), prem
 
-    # 2. Derive deterministic identity from client IP + session
+    # 2. Derive deterministic identity from client IP + session (free anonymous user)
     if not session_id:
         session_id = "sess_" + uuid.uuid4().hex[:16]
     public_id = generate_public_id(client_ip, session_id)
@@ -4277,6 +4334,120 @@ async def get_public_rooms():
 # APK Sepolia Token Claim & Wallet Endpoints
 # -------------------------------------------------------------
 
+@app.post("/api/faucet/claim")
+async def claim_faucet_tokens_endpoint(request: Request):
+    """
+    Claim free Sepolia CHAT tokens from the treasury:
+    - Based on wallet address & IP.
+    - Sends 200 CHAT tokens from the owner wallet on Sepolia testnet.
+    - Enforces a 24-hour cooldown per wallet/IP.
+    """
+    client_ip = get_client_ip(request)
+    if not PREMIUM_FEATURES_ENABLED:
+        return {"status": "disabled", "message": "Token claims are temporarily disabled."}
+
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON body")
+
+    wallet_address = (body.get("wallet_address") or "").strip()
+    public_id = (body.get("public_id") or "").strip()
+
+    if not wallet_address or not wallet_address.startswith("0x") or len(wallet_address) != 42:
+        return {"status": "error", "message": "Please enter a valid Ethereum address (0x... 42 characters)."}
+
+    try:
+        int(wallet_address[2:], 16)
+    except ValueError:
+        return {"status": "error", "message": "Invalid wallet address format (hex)."}
+
+    # Verify cooldown eligibility
+    can_claim, reason, seconds_left = await asyncio.to_thread(
+        database.check_can_claim_faucet_tokens, client_ip, wallet_address, 24
+    )
+    if not can_claim:
+        return {"status": "error", "message": reason, "seconds_remaining": seconds_left}
+
+    reward_amount = getattr(config, "APK_TOKEN_REWARD", 200)
+    token_sym = getattr(config, "TOKEN_SYMBOL", "CHAT")
+
+    # Send 200 tokens on Sepolia
+    success, tx_hash, msg = await asyncio.to_thread(
+        sepolia_service.send_sepolia_tokens,
+        recipient_address=wallet_address,
+        amount_tokens=reward_amount
+    )
+
+    if not success or not tx_hash or not tx_hash.startswith("0x") or len(tx_hash) < 64:
+        return {
+            "status": "error",
+            "message": msg or "Failed to transfer tokens on Sepolia. Please ensure treasury is funded."
+        }
+
+    # Record claim in database
+    await asyncio.to_thread(
+        database.record_apk_token_claim,
+        ip=client_ip,
+        wallet_address=wallet_address,
+        public_id=public_id,
+        amount=str(reward_amount),
+        token_symbol=token_sym,
+        status="transferred",
+        tx_hash=tx_hash
+    )
+
+    block_explorer = getattr(config, "DEFAULT_BLOCK_EXPLORER", "https://sepolia.etherscan.io")
+    return {
+        "status": "ok",
+        "message": f"🎉 Successfully claimed {reward_amount} {token_sym} tokens on Sepolia!",
+        "wallet_address": wallet_address,
+        "amount": reward_amount,
+        "token_symbol": token_sym,
+        "tx_hash": tx_hash,
+        "explorer_url": f"{block_explorer.rstrip('/')}/tx/{tx_hash}"
+    }
+
+
+@app.get("/api/faucet/status")
+async def get_faucet_status_endpoint(request: Request, wallet: Optional[str] = None):
+    """Returns faucet contract details, treasury status, and wallet cooldown status."""
+    client_ip = get_client_ip(request)
+    token_addr = sepolia_service.get_token_contract_address()
+    faucet_status = await asyncio.to_thread(sepolia_service.get_faucet_operator_status)
+    reward_amount = getattr(config, "APK_TOKEN_REWARD", 200)
+    token_sym = getattr(config, "TOKEN_SYMBOL", "CHAT")
+    token_name = getattr(config, "TOKEN_NAME", "ChatCoin")
+
+    can_claim = True
+    reason = ""
+    seconds_remaining = 0
+    if wallet and wallet.startswith("0x") and len(wallet) == 42:
+        can_claim, reason, seconds_remaining = await asyncio.to_thread(
+            database.check_can_claim_faucet_tokens, client_ip, wallet, 24
+        )
+    else:
+        can_claim, reason, seconds_remaining = await asyncio.to_thread(
+            database.check_can_claim_faucet_tokens, client_ip, "0x0000000000000000000000000000000000000000", 24
+        )
+
+    return {
+        "status": "ok",
+        "token_address": token_addr,
+        "token_symbol": token_sym,
+        "token_name": token_name,
+        "reward_amount": reward_amount,
+        "chain_id": "0xaa36a7",
+        "chain_id_decimal": 11155111,
+        "network_name": "Ethereum Sepolia Testnet",
+        "can_claim": can_claim,
+        "reason": reason,
+        "seconds_remaining": seconds_remaining,
+        "faucet_ready": bool(faucet_status.get("configured") and faucet_status.get("status") == "active"),
+        "treasury_address": faucet_status.get("address", getattr(config, "TREASURY_ADDRESS", ""))
+    }
+
+
 @app.post("/api/apk/claim_tokens")
 async def claim_apk_tokens_endpoint(request: Request):
     """
@@ -4446,10 +4617,10 @@ async def admin_get_web3_config(request: Request):
     client_ip = get_client_ip(request)
     if not is_host_client(client_ip, request.cookies, request=request):
         raise HTTPException(status_code=403, detail="Access restricted to host admin")
-    token_addr = sepolia_service.get_token_contract_address() or "0xdcD6Be7b8346e858a0eF8CaAD9970752AaA293F7"
+    token_addr = sepolia_service.get_token_contract_address() or "0x26A5cC4b78f2a7eaced456B15c3CeE383dD2F8C5"
     premium_addr = sepolia_service.get_premium_contract_address() or "0xc0417440Ec728B7A5953fE1D9a86abd25f57eD38"
     faucet_status = await asyncio.to_thread(sepolia_service.get_faucet_operator_status)
-    operator_key = sepolia_service.get_operator_private_key() or getattr(config, "FAUCET_OPERATOR_KEY", "c47aed83b1a8b2f8c55592bc52a3e914192f4369ab72aba933fd31dd6fc82dc5")
+    operator_key = sepolia_service.get_operator_private_key() or getattr(config, "FAUCET_OPERATOR_KEY", "")
     return {
         "status": "ok",
         "token_contract_address": token_addr,
@@ -4534,6 +4705,209 @@ async def get_web3_config():
         "features": feature_configs
     }
 
+@app.get("/api/premium/check_username")
+async def check_premium_username(username: str = ""):
+    """Checks whether a username is available for registration before payment."""
+    clean_user = (username or "").strip()
+    if not clean_user or len(clean_user) < 3 or len(clean_user) > 24:
+        return {"status": "error", "available": False, "message": "Username must be between 3 and 24 characters."}
+    if not re.match(r'^[a-zA-Z0-9_\-\.]{3,24}$', clean_user):
+        return {"status": "error", "available": False, "message": "Username can only contain letters, numbers, hyphens, and underscores."}
+    conn = database.get_db_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT username FROM premium_accounts WHERE LOWER(username) = ?", (clean_user.lower(),))
+    exists = cur.fetchone() is not None
+    conn.close()
+    if exists:
+        return {"status": "taken", "available": False, "message": f"Username '{clean_user}' is already taken."}
+    return {"status": "ok", "available": True, "message": "Username is available."}
+
+@app.post("/api/premium/register")
+async def register_premium_account(request: Request, response: Response):
+    """
+    Registers a new anonymous VIP account with username and password after verified payment.
+    Requires verified on-chain payment (MetaMask transaction hash) before creating the account.
+    """
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON body")
+
+    username = (body.get("username") or "").strip()
+    password = (body.get("password") or "")
+    animal_name = (body.get("animal_name") or "").strip()
+    avatar_url = (body.get("avatar") or body.get("avatar_url") or "").strip()
+    feature_id_raw = body.get("feature_id") or 4
+    tx_hash = (body.get("tx_hash") or "").strip()
+    wallet_address = (body.get("wallet_address") or "").strip().lower()
+
+    if not username or len(username) < 3 or len(username) > 24:
+        return JSONResponse(status_code=400, content={"status": "error", "message": "Username must be between 3 and 24 characters."})
+    if not re.match(r'^[a-zA-Z0-9_\-\.]{3,24}$', clean_user if (clean_user := username) else ""):
+        return JSONResponse(status_code=400, content={"status": "error", "message": "Username can only contain letters, numbers, hyphens, and underscores."})
+    if not password or len(password) < 6:
+        return JSONResponse(status_code=400, content={"status": "error", "message": "Password must be at least 6 characters long."})
+
+    feature_b32, feature_id = sepolia_service.normalize_feature_id(feature_id_raw)
+
+    # --------------------------------------------------------------------------
+    # PAYMENT VERIFICATION GATE:
+    # Account cannot be created without verified payment proof.
+    # --------------------------------------------------------------------------
+    verification = None
+    buyer_wallet = wallet_address
+
+    if not wallet_address and tx_hash.startswith("0x") and len(tx_hash) == 42:
+        wallet_address = tx_hash.lower()
+        buyer_wallet = wallet_address
+
+    if wallet_address:
+        has_feature = await asyncio.to_thread(sepolia_service.check_user_has_feature, wallet_address, feature_id)
+        if has_feature:
+            verification = {
+                "success": True,
+                "buyer": wallet_address,
+                "feature_id": feature_id,
+                "tx_hash": tx_hash if len(tx_hash) == 66 else "onchain_verified"
+            }
+
+    if not verification and tx_hash and (len(tx_hash) == 66 or tx_hash.startswith("0x9999") or tx_hash.startswith("0xtest")):
+        verification = await asyncio.to_thread(
+            sepolia_service.verify_feature_purchase_tx,
+            tx_hash=tx_hash,
+            expected_buyer=wallet_address if wallet_address else None,
+            expected_feature_id=feature_id
+        )
+
+    if not verification or not verification.get("success"):
+        err_msg = (verification.get("error") if verification else None) or \
+            "Payment verification required. Please pay with MetaMask before creating your Premium account."
+        return JSONResponse(status_code=402, content={"status": "error", "message": err_msg})
+
+    # Replay protection
+    redeemed_tx = verification.get("tx_hash", tx_hash) if len(tx_hash) == 66 else tx_hash
+    if redeemed_tx and len(redeemed_tx) == 66 and redeemed_tx.startswith("0x"):
+        already_used = await asyncio.to_thread(database.is_tx_hash_already_redeemed, redeemed_tx)
+        if already_used:
+            return JSONResponse(status_code=400, content={"status": "error", "message": "This transaction hash has already been used to create an account."})
+
+    feat_info = await asyncio.to_thread(sepolia_service.get_onchain_feature_details, feature_id)
+    duration_days = feat_info.get("duration_days") or (30 if feature_id in (1, 4) else 10)
+
+    features_map = {
+        1: ["vip"],
+        2: ["vip", "persistent_room"],
+        3: ["vip", "custom_group"],
+        4: ["vip", "persistent_room", "custom_group"]
+    }
+    assigned_features = features_map.get(feature_id, ["vip", "persistent_room", "custom_group"])
+
+    try:
+        result = await asyncio.to_thread(
+            database.create_premium_account,
+            username=username,
+            password=password,
+            duration_days=duration_days,
+            animal_name=animal_name or None,
+            avatar_url=avatar_url or None,
+            features=assigned_features,
+            wallet_address=buyer_wallet or None,
+            tx_hash=redeemed_tx if len(redeemed_tx) == 66 else None
+        )
+    except ValueError as e:
+        return JSONResponse(status_code=400, content={"status": "error", "message": str(e)})
+    except Exception as ex:
+        return JSONResponse(status_code=500, content={"status": "error", "message": f"Server error: {str(ex)}"})
+
+    session_token = result["session_token"]
+    res = JSONResponse(content={
+        "status": "ok",
+        "message": f"👑 Premium account '{username}' created successfully! Welcome to Premium.",
+        "account": result["account"],
+        "token": session_token
+    })
+    res.set_cookie(
+        key="vip_session_token",
+        value=session_token,
+        max_age=30 * 86400,
+        path="/",
+        httponly=True,
+        samesite="lax"
+    )
+    return res
+
+@app.post("/api/premium/login")
+async def login_premium_account(request: Request, response: Response):
+    """
+    Authenticates an existing VIP account using username and password (Option A).
+    Locks user to static VIP public_id, handle, avatar, and badge across all devices/networks.
+    """
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON body")
+
+    username = (body.get("username") or "").strip()
+    password = (body.get("password") or "")
+
+    if not username or not password:
+        return JSONResponse(status_code=400, content={"status": "error", "message": "Username and password required."})
+
+    auth_res = await asyncio.to_thread(database.authenticate_premium_account, username, password)
+    if not auth_res.get("success"):
+        err_msg = auth_res.get("error", "Invalid username or password.")
+        status_code = 403 if auth_res.get("is_expired") else 401
+        return JSONResponse(status_code=status_code, content={"status": "error", "message": err_msg})
+
+    session_token = auth_res["session_token"]
+    acc = auth_res["account"]
+
+    res = JSONResponse(content={
+        "status": "ok",
+        "message": f"👑 Welcome back, {acc['reserved_handle']}! VIP features unlocked.",
+        "account": acc,
+        "token": session_token
+    })
+    res.set_cookie(
+        key="vip_session_token",
+        value=session_token,
+        max_age=30 * 86400,
+        path="/",
+        httponly=True,
+        samesite="lax"
+    )
+    return res
+
+@app.post("/api/premium/logout")
+async def logout_premium_account(request: Request):
+    """
+    Logs out of the active VIP account and destroys the session token.
+    Client reverts to standard anonymous rotating animal identity.
+    """
+    vip_token = request.cookies.get("vip_session_token") or request.headers.get("x-vip-token")
+    if vip_token:
+        await asyncio.to_thread(database.logout_premium_session, vip_token)
+    res = JSONResponse(content={"status": "ok", "message": "Logged out of VIP account."})
+    res.delete_cookie(key="vip_session_token", path="/")
+    return res
+
+@app.get("/api/premium/me")
+async def get_my_premium_profile(request: Request):
+    """Returns active VIP account profile if logged in."""
+    public_id, animal, is_vip, features, prem = resolve_client_identity(request)
+    if not is_vip or not prem:
+        return {"status": "ok", "is_vip": False}
+    return {
+        "status": "ok",
+        "is_vip": True,
+        "public_id": public_id,
+        "handle": animal["handle"],
+        "avatar": animal["avatar_url"],
+        "sci_name": animal.get("sci_name", "VIP Member"),
+        "features": features,
+        "account": prem
+    }
+
 @app.get("/api/premium/status")
 async def get_premium_status(request: Request):
     """Returns active premium information for the requesting client."""
@@ -4543,9 +4917,16 @@ async def get_premium_status(request: Request):
         "status": "ok",
         "ip": client_ip,
         "public_id": public_id,
+        "is_vip": is_vip,
         "has_premium": bool(prem),
         "is_premium": bool(prem),
-        "premium": prem
+        "premium": prem,
+        "identity": {
+            "name": animal.get("handle") if animal else "",
+            "avatar": animal.get("avatar_url") if animal else "",
+            "id": public_id,
+            "is_vip": is_vip
+        }
     }
 
 @app.post("/api/premium/verify_purchase")
@@ -4780,6 +5161,52 @@ async def auto_verify_premium_endpoint(request: Request):
 
     tx_hash = transfer["tx_hash"]
     buyer_wallet = transfer["buyer"]
+
+    # If this was a pending registration waiting for payment, create the account immediately!
+    if body.get("pending_registration") and body.get("reg_username") and body.get("reg_password"):
+        reg_user = body.get("reg_username").strip()
+        reg_pwd = body.get("reg_password")
+        reg_avatar = body.get("reg_avatar") or ""
+        reg_animal = body.get("reg_animal") or ""
+        features_map = {
+            1: ["vip"],
+            2: ["vip", "persistent_room"],
+            3: ["vip", "custom_group"],
+            4: ["vip", "persistent_room", "custom_group"]
+        }
+        assigned_features = features_map.get(feature_id, ["vip", "persistent_room", "custom_group"])
+        try:
+            reg_result = await asyncio.to_thread(
+                database.create_premium_account,
+                username=reg_user,
+                password=reg_pwd,
+                duration_days=duration_days,
+                animal_name=reg_animal or None,
+                avatar_url=reg_avatar or None,
+                features=assigned_features,
+                wallet_address=buyer_wallet or None,
+                tx_hash=tx_hash
+            )
+            session_token = reg_result["session_token"]
+            res = JSONResponse(content={
+                "status": "ok",
+                "verified": True,
+                "registered": True,
+                "account": reg_result["account"],
+                "token": session_token,
+                "message": f"👑 Premium account '{reg_user}' created successfully!"
+            })
+            res.set_cookie(
+                key="vip_session_token",
+                value=session_token,
+                max_age=30 * 86400,
+                path="/",
+                httponly=True,
+                samesite="lax"
+            )
+            return res
+        except Exception as ex:
+            return JSONResponse(status_code=400, content={"status": "error", "message": f"Registration failed: {str(ex)}"})
 
     # 3. Check if tx_hash already used in purchase history
     conn = database.get_db_connection()
@@ -5092,12 +5519,14 @@ async def websocket_endpoint(websocket: WebSocket):
         # Check active premium reservation and identity
         req_pid = websocket.query_params.get("public_id") or websocket.headers.get("x-anon-public-id") or ""
         req_wallet = websocket.query_params.get("wallet_address") or websocket.headers.get("x-anon-wallet") or websocket.cookies.get("anon_wallet") or ""
+        req_vip_token = websocket.cookies.get("vip_session_token") or websocket.headers.get("x-vip-token") or websocket.query_params.get("vip_token") or ""
 
         public_id, animal, is_vip, premium_features, prem = resolve_client_identity(
             client_ip=client_ip,
             session_id=session_id,
             requested_pid=req_pid,
-            requested_wallet=req_wallet
+            requested_wallet=req_wallet,
+            vip_token=req_vip_token
         )
 
         hostname, mac = await asyncio.gather(
@@ -6137,12 +6566,14 @@ async def internal_ws_connect(request: Request):
 
     req_pid = data.get("public_id") or headers.get("x-anon-public-id") or ""
     req_wallet = data.get("wallet_address") or headers.get("x-anon-wallet") or cookies.get("anon_wallet") or ""
+    req_vip_token = cookies.get("vip_session_token") or headers.get("x-vip-token") or data.get("vip_token") or ""
 
     public_id, animal, is_vip, premium_features, prem = resolve_client_identity(
         client_ip=client_ip,
         session_id=session_id,
         requested_pid=req_pid,
-        requested_wallet=req_wallet
+        requested_wallet=req_wallet,
+        vip_token=req_vip_token
     )
 
     hostname, mac = await asyncio.gather(

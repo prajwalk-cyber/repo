@@ -3,6 +3,9 @@ import json
 import random
 import re
 import time
+import hashlib
+import hmac
+import secrets
 from datetime import datetime, timedelta
 
 from collections import defaultdict
@@ -162,6 +165,34 @@ def init_db():
     """)
     cur.execute("CREATE INDEX IF NOT EXISTS idx_premium_ip ON premium_users(ip);")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_premium_handle ON premium_users(reserved_handle);")
+
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS premium_accounts (
+        username TEXT PRIMARY KEY COLLATE NOCASE,
+        password_hash TEXT NOT NULL,
+        salt TEXT NOT NULL,
+        reserved_public_id TEXT UNIQUE NOT NULL,
+        reserved_handle TEXT NOT NULL,
+        reserved_avatar TEXT NOT NULL,
+        reserved_animal_name TEXT NOT NULL,
+        features TEXT DEFAULT '["vip", "persistent_room", "custom_group"]',
+        expires_at TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    );
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_premium_accounts_pid ON premium_accounts(reserved_public_id);")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_premium_accounts_handle ON premium_accounts(reserved_handle);")
+
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS premium_sessions (
+        session_token TEXT PRIMARY KEY,
+        username TEXT NOT NULL COLLATE NOCASE,
+        expires_at TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY(username) REFERENCES premium_accounts(username) ON DELETE CASCADE
+    );
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_premium_sessions_user ON premium_sessions(username);")
 
     cur.execute("""
     CREATE TABLE IF NOT EXISTS private_room_agreements (
@@ -2598,33 +2629,61 @@ def record_token_tip(
     }
 
 
-def check_can_claim_apk_tokens(ip: str, wallet_address: str) -> tuple[bool, str]:
-    """Check if the given IP or wallet address has already received tokens on-chain."""
+def check_can_claim_faucet_tokens(ip: str, wallet_address: str, cooldown_hours: int = 24) -> tuple[bool, str, int]:
+    """
+    Check if the given IP or wallet address can claim faucet tokens.
+    Enforces a 24-hour cooldown per wallet and IP.
+    Returns: (can_claim: bool, reason: str, seconds_remaining: int)
+    """
     conn = get_db_connection()
     cur = conn.cursor()
     clean_addr = wallet_address.strip().lower()
     clean_ip = ip.strip()
+    now = datetime.utcnow()
 
-    # Check IP: Only block if a confirmed on-chain transfer (real 0x tx_hash) exists
-    cur.execute("""
-        SELECT id, tx_hash FROM apk_token_claims 
-        WHERE ip = ? AND status = 'transferred' AND tx_hash LIKE '0x%' AND length(tx_hash) >= 64
-    """, (clean_ip,))
-    if cur.fetchone():
-        conn.close()
-        return False, "Tokens already claimed and transferred for this IP / network."
+    # Exempt loopback from IP blocking so developer testing isn't locked out, but still check wallet
+    is_local = clean_ip in ("127.0.0.1", "::1", "localhost")
 
-    # Check Wallet Address: Only block if a confirmed on-chain transfer exists
-    cur.execute("""
-        SELECT id, tx_hash FROM apk_token_claims 
-        WHERE lower(wallet_address) = ? AND status = 'transferred' AND tx_hash LIKE '0x%' AND length(tx_hash) >= 64
-    """, (clean_addr,))
-    if cur.fetchone():
-        conn.close()
-        return False, "Tokens already claimed and transferred for this wallet address."
+    if is_local:
+        cur.execute("""
+            SELECT claimed_at, tx_hash FROM apk_token_claims 
+            WHERE lower(wallet_address) = ? 
+              AND status = 'transferred' AND tx_hash LIKE '0x%' AND length(tx_hash) >= 64
+            ORDER BY claimed_at DESC LIMIT 1
+        """, (clean_addr,))
+    else:
+        cur.execute("""
+            SELECT claimed_at, tx_hash FROM apk_token_claims 
+            WHERE (ip = ? OR lower(wallet_address) = ?) 
+              AND status = 'transferred' AND tx_hash LIKE '0x%' AND length(tx_hash) >= 64
+            ORDER BY claimed_at DESC LIMIT 1
+        """, (clean_ip, clean_addr))
 
+    row = cur.fetchone()
     conn.close()
-    return True, ""
+
+    if row and row["claimed_at"]:
+        try:
+            claimed_time = datetime.fromisoformat(row["claimed_at"])
+            delta = now - claimed_time
+            total_seconds = delta.total_seconds()
+            cooldown_seconds = cooldown_hours * 3600
+            if total_seconds < cooldown_seconds:
+                remaining_sec = int(cooldown_seconds - total_seconds)
+                rem_h = remaining_sec // 3600
+                rem_m = (remaining_sec % 3600) // 60
+                time_str = f"{rem_h}h {rem_m}m" if rem_h > 0 else f"{rem_m}m"
+                return False, f"You have already claimed free tokens today. Next claim available in {time_str}.", remaining_sec
+        except Exception:
+            pass
+
+    return True, "", 0
+
+
+def check_can_claim_apk_tokens(ip: str, wallet_address: str) -> tuple[bool, str]:
+    """Check if the given IP or wallet address has already received tokens on-chain (24h cooldown)."""
+    can_claim, reason, _ = check_can_claim_faucet_tokens(ip, wallet_address, cooldown_hours=24)
+    return can_claim, reason
 
 
 def record_apk_token_claim(ip: str, wallet_address: str, public_id: str = "", amount: str = "200", token_symbol: str = "CHAT", status: str = "claimed", tx_hash: str = "") -> dict:
@@ -2792,10 +2851,332 @@ def get_all_reserved_handles() -> List[str]:
     conn = get_db_connection()
     cur = conn.cursor()
     now_iso = datetime.utcnow().isoformat()
-    cur.execute("SELECT reserved_handle FROM premium_users WHERE expires_at > ? AND reserved_handle != ''", (now_iso,))
-    rows = cur.fetchall()
+    handles = []
+    try:
+        cur.execute("SELECT reserved_handle FROM premium_users WHERE expires_at > ? AND reserved_handle != ''", (now_iso,))
+        handles.extend([r["reserved_handle"] for r in cur.fetchall() if r["reserved_handle"]])
+    except Exception:
+        pass
+    try:
+        cur.execute("SELECT reserved_handle FROM premium_accounts WHERE expires_at > ? AND reserved_handle != ''", (now_iso,))
+        handles.extend([r["reserved_handle"] for r in cur.fetchall() if r["reserved_handle"]])
+    except Exception:
+        pass
     conn.close()
-    return [r["reserved_handle"] for r in rows if r["reserved_handle"]]
+    return list(set(handles))
+
+# ==============================================================================
+# OPTION A: ANONYMOUS USERNAME + PASSWORD VIP ACCOUNTS & SESSIONS
+# ==============================================================================
+
+def hash_vip_password(password: str, salt: Optional[str] = None) -> Tuple[str, str]:
+    if not salt:
+        salt = secrets.token_hex(16)
+    key = hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode("utf-8"),
+        salt.encode("utf-8"),
+        100_000
+    )
+    return key.hex(), salt
+
+def verify_vip_password(password: str, salt: str, expected_hash: str) -> bool:
+    key = hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode("utf-8"),
+        salt.encode("utf-8"),
+        100_000
+    )
+    return hmac.compare_digest(key.hex(), expected_hash)
+
+def create_premium_account(
+    username: str,
+    password: str,
+    duration_days: int = 30,
+    animal_name: Optional[str] = None,
+    avatar_url: Optional[str] = None,
+    features: Optional[List[str]] = None,
+    wallet_address: Optional[str] = None,
+    tx_hash: Optional[str] = None
+) -> Dict[str, Any]:
+    """
+    Creates a new VIP premium account with static handle, avatar, and public_id.
+    Validates username and password.
+    """
+    clean_user = (username or "").strip()
+    if not clean_user or len(clean_user) < 3 or len(clean_user) > 24:
+        raise ValueError("Username must be between 3 and 24 characters.")
+    if not re.match(r'^[a-zA-Z0-9_\-\.]{3,24}$', clean_user):
+        raise ValueError("Username can only contain letters, numbers, hyphens, and underscores.")
+    if not password or len(password) < 6:
+        raise ValueError("Password must be at least 6 characters.")
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+
+    # Ensure schema migrations for wallet_address and tx_hash
+    try:
+        cur.execute("ALTER TABLE premium_accounts ADD COLUMN wallet_address TEXT;")
+    except Exception:
+        pass
+    try:
+        cur.execute("ALTER TABLE premium_accounts ADD COLUMN tx_hash TEXT;")
+    except Exception:
+        pass
+
+    cur.execute("SELECT username FROM premium_accounts WHERE LOWER(username) = ?", (clean_user.lower(),))
+    if cur.fetchone():
+        conn.close()
+        raise ValueError(f"Username '{clean_user}' is already taken. Please choose another username.")
+
+    now = datetime.utcnow()
+    now_iso = now.isoformat()
+    expires_at = (now + timedelta(days=duration_days)).isoformat()
+
+    pwd_hash, salt = hash_vip_password(password)
+
+    # Static public ID derived deterministically from clean username
+    reserved_public_id = "vip_" + hashlib.sha256(clean_user.lower().encode("utf-8")).hexdigest()[:8]
+    reserved_handle = clean_user
+
+    # Default avatar if not provided
+    if not avatar_url or not animal_name:
+        import animal_avatars
+        ani = animal_avatars.get_animal_for_public_id(reserved_public_id)
+        avatar_url = avatar_url or ani["avatar_url"]
+        animal_name = animal_name or ani["name"]
+
+    features_list = features if features is not None else ["vip", "persistent_room", "custom_group"]
+
+    cur.execute("""
+        INSERT INTO premium_accounts (
+            username, password_hash, salt, reserved_public_id,
+            reserved_handle, reserved_avatar, reserved_animal_name,
+            features, expires_at, created_at, wallet_address, tx_hash
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        clean_user, pwd_hash, salt, reserved_public_id,
+        reserved_handle, avatar_url, animal_name,
+        json.dumps(features_list), expires_at, now_iso,
+        wallet_address, tx_hash
+    ))
+
+    # Create session token
+    session_token = "vip_" + secrets.token_urlsafe(32)
+    cur.execute("""
+        INSERT INTO premium_sessions (session_token, username, expires_at, created_at)
+        VALUES (?, ?, ?, ?)
+    """, (session_token, clean_user, expires_at, now_iso))
+
+    conn.commit()
+    conn.close()
+
+    # If transaction hash was provided, record it in history to prevent replay
+    if tx_hash:
+        try:
+            log_premium_purchase(
+                public_id=reserved_public_id,
+                ip="",
+                wallet_address=wallet_address or "",
+                feature_id=4,
+                feature_name="Premium Account Creation",
+                price="On-Chain Payment",
+                duration_days=duration_days,
+                tx_hash=tx_hash,
+                expires_at=expires_at
+            )
+        except Exception:
+            pass
+
+    return {
+        "status": "ok",
+        "session_token": session_token,
+        "account": {
+            "username": clean_user,
+            "reserved_public_id": reserved_public_id,
+            "reserved_handle": reserved_handle,
+            "reserved_avatar": avatar_url,
+            "reserved_animal_name": animal_name,
+            "features_list": features_list,
+            "expires_at": expires_at,
+            "created_at": now_iso,
+            "is_vip": True
+        }
+    }
+
+def authenticate_premium_account(username: str, password: str) -> Dict[str, Any]:
+    """
+    Authenticates a VIP user with username and password.
+    Returns session token and account data if valid and active.
+    """
+    clean_user = (username or "").strip()
+    if not clean_user or not password:
+        return {"success": False, "error": "Username and password required."}
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT * FROM premium_accounts WHERE LOWER(username) = ?", (clean_user.lower(),))
+    row = cur.fetchone()
+
+    if not row:
+        conn.close()
+        return {"success": False, "error": "Invalid username or password."}
+
+    acc = dict(row)
+    if not verify_vip_password(password, acc["salt"], acc["password_hash"]):
+        conn.close()
+        return {"success": False, "error": "Invalid username or password."}
+
+    now = datetime.utcnow()
+    now_iso = now.isoformat()
+
+    if acc["expires_at"] <= now_iso:
+        conn.close()
+        return {
+            "success": False,
+            "is_expired": True,
+            "error": "Your VIP membership has expired. Please contact the administrator or renew."
+        }
+
+    # Generate fresh session token
+    session_token = "vip_" + secrets.token_urlsafe(32)
+    session_expiry = min(acc["expires_at"], (now + timedelta(days=30)).isoformat())
+
+    cur.execute("""
+        INSERT INTO premium_sessions (session_token, username, expires_at, created_at)
+        VALUES (?, ?, ?, ?)
+    """, (session_token, acc["username"], session_expiry, now_iso))
+    conn.commit()
+    conn.close()
+
+    try:
+        feats = json.loads(acc["features"]) if acc.get("features") else ["vip"]
+    except Exception:
+        feats = ["vip"]
+
+    return {
+        "success": True,
+        "session_token": session_token,
+        "account": {
+            "username": acc["username"],
+            "reserved_public_id": acc["reserved_public_id"],
+            "reserved_handle": acc["reserved_handle"],
+            "reserved_avatar": acc["reserved_avatar"],
+            "reserved_animal_name": acc["reserved_animal_name"],
+            "features_list": feats,
+            "expires_at": acc["expires_at"],
+            "created_at": acc["created_at"],
+            "is_vip": True
+        }
+    }
+
+def get_premium_account_by_token(session_token: str) -> Optional[Dict[str, Any]]:
+    """
+    Retrieves active VIP account by valid session token.
+    Validates both session expiry and account expiry.
+    """
+    if not session_token or not isinstance(session_token, str):
+        return None
+
+    clean_tok = session_token.strip()
+    if not clean_tok.startswith("vip_"):
+        return None
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+    now_iso = datetime.utcnow().isoformat()
+
+    cur.execute("""
+        SELECT s.session_token, s.expires_at AS session_expires_at,
+               a.username, a.reserved_public_id, a.reserved_handle,
+               a.reserved_avatar, a.reserved_animal_name, a.features,
+               a.expires_at, a.created_at
+        FROM premium_sessions s
+        JOIN premium_accounts a ON LOWER(s.username) = LOWER(a.username)
+        WHERE s.session_token = ?
+    """, (clean_tok,))
+    row = cur.fetchone()
+
+    if not row:
+        conn.close()
+        return None
+
+    data = dict(row)
+    if data["session_expires_at"] <= now_iso or data["expires_at"] <= now_iso:
+        try:
+            cur.execute("DELETE FROM premium_sessions WHERE session_token = ?", (clean_tok,))
+            conn.commit()
+        except Exception:
+            pass
+        conn.close()
+        return None
+
+    conn.close()
+
+    try:
+        data["features_list"] = json.loads(data["features"]) if data.get("features") else ["vip"]
+    except Exception:
+        data["features_list"] = ["vip"]
+
+    data["is_vip"] = True
+    data["has_premium"] = True
+    return data
+
+def get_premium_account_by_username(username: str) -> Optional[Dict[str, Any]]:
+    """Retrieves VIP account information by username."""
+    clean_user = (username or "").strip()
+    if not clean_user:
+        return None
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT * FROM premium_accounts WHERE LOWER(username) = ?", (clean_user.lower(),))
+    row = cur.fetchone()
+    conn.close()
+    if not row:
+        return None
+    data = dict(row)
+    try:
+        data["features_list"] = json.loads(data["features"]) if data.get("features") else ["vip"]
+    except Exception:
+        data["features_list"] = ["vip"]
+    data["is_vip"] = data.get("expires_at", "") > datetime.utcnow().isoformat()
+    return data
+
+def logout_premium_session(session_token: str) -> bool:
+    """Terminates an active VIP session token."""
+    if not session_token:
+        return True
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("DELETE FROM premium_sessions WHERE session_token = ?", (session_token.strip(),))
+    conn.commit()
+    conn.close()
+    return True
+
+def extend_premium_account(username: str, additional_days: int = 30) -> Optional[Dict[str, Any]]:
+    """Extends the duration of an active or expired VIP account."""
+    clean_user = (username or "").strip()
+    if not clean_user:
+        return None
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT * FROM premium_accounts WHERE LOWER(username) = ?", (clean_user.lower(),))
+    row = cur.fetchone()
+    if not row:
+        conn.close()
+        return None
+    now = datetime.utcnow()
+    now_iso = now.isoformat()
+    curr_exp = row["expires_at"]
+    if curr_exp and curr_exp > now_iso:
+        base_date = datetime.fromisoformat(curr_exp)
+    else:
+        base_date = now
+    new_exp = (base_date + timedelta(days=additional_days)).isoformat()
+    cur.execute("UPDATE premium_accounts SET expires_at = ? WHERE LOWER(username) = ?", (new_exp, clean_user.lower()))
+    conn.commit()
+    conn.close()
+    return get_premium_account_by_username(clean_user)
 
 def upsert_premium_access(
     ip: str,
@@ -2960,7 +3341,7 @@ def log_premium_purchase(
 def is_tx_hash_already_redeemed(tx_hash: str) -> bool:
     """
     Returns True if the given Sepolia transaction hash has already been recorded
-    in premium_purchase_history, preventing on-chain replay attacks (F-006).
+    in premium_purchase_history or premium_accounts, preventing on-chain replay attacks (F-006).
     """
     clean_hash = (tx_hash or "").strip().lower()
     if not clean_hash or not clean_hash.startswith("0x") or len(clean_hash) != 66:
@@ -2970,6 +3351,12 @@ def is_tx_hash_already_redeemed(tx_hash: str) -> bool:
     try:
         cur.execute(
             "SELECT 1 FROM premium_purchase_history WHERE lower(tx_hash) = ? LIMIT 1",
+            (clean_hash,)
+        )
+        if cur.fetchone() is not None:
+            return True
+        cur.execute(
+            "SELECT 1 FROM premium_accounts WHERE lower(tx_hash) = ? LIMIT 1",
             (clean_hash,)
         )
         return cur.fetchone() is not None

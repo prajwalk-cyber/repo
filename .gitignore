@@ -48,3 +48,40 @@ dist_pages/
 .idea/
 *.swp
 *.swo
+
+# Database backups & sensitive dumps
+*.bak
+*.bak_*
+*.db.bak*
+
+# Android binaries & build artifacts
+*.apk
+*.apk.zip
+APK/
+release_apk/
+updates/
+static/updates/
+static/release_apk/
+
+# Large media assets (>100MB GitHub limit)
+Background_orig/
+*.mp4
+
+# Compiled executables & binaries
+bin/
+chrome-headless-shell/
+
+# Agent caches, benchmarks & work directories
+.agents/
+.cursor/
+.hallmark/
+.archify/
+.wrangler/
+work/
+brag-output/
+loadtest_*.json
+tools/harness2/
+tools/reverse-skill/
+Premium
+skills-lock.json
+

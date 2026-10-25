@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+
+    <url>
+        <loc>https://afterclass.bond/</loc>
+        <lastmod>2026-10-05</lastmod>
+        <changefreq>daily</changefreq>
+        <priority>1.0</priority>
+
+        <image:image>
+            <image:loc>https://afterclass.bond/afterclass-logo.png</image:loc>
+            <image:title>AfterClass Official Logo</image:title>
+            <image:caption>AfterClass official high-resolution logo and site icon</image:caption>
+        </image:image>
+
+        <image:image>
+            <image:loc>https://afterclass.bond/final-image.jpg</image:loc>
+            <image:title>AfterClass - Simple. Clean. Focused. Anonymous Campus Chat</image:title>
+            <image:caption>AfterClass official logo and community avatar</image:caption>
+        </image:image>
+    </url>
+
+    <url>
+        <loc>https://afterclass.bond/?room=cse</loc>
+        <lastmod>2026-10-05</lastmod>
+        <changefreq>daily</changefreq>
+        <priority>0.8</priority>
+    </url>
+
+    <url>
+        <loc>https://afterclass.bond/?room=ece</loc>
+        <lastmod>2026-10-05</lastmod>
+        <changefreq>daily</changefreq>
+        <priority>0.8</priority>
+    </url>
+
+    <url>
+        <loc>https://afterclass.bond/?room=mech</loc>
+        <lastmod>2026-10-05</lastmod>
+        <changefreq>daily</changefreq>
+        <priority>0.7</priority>
+    </url>
+
+    <url>
+        <loc>https://afterclass.bond/?room=civil</loc>
+        <lastmod>2026-10-05</lastmod>
+        <changefreq>daily</changefreq>
+        <priority>0.7</priority>
+    </url>
+
+    <url>
+        <loc>https://afterclass.bond/?room=hostel</loc>
+        <lastmod>2026-10-05</lastmod>
+        <changefreq>daily</changefreq>
+        <priority>0.8</priority>
+    </url>
+
+</urlset>

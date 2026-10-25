@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="architect-cement">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Server is Offline - AfterClass</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: #0a0b0f;
+      color: #ffffff;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow: hidden;
+    }
+    .offline-container {
+      width: 100%;
+      max-width: 460px;
+      background: #12141a;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 20px;
+      padding: 40px 28px 32px;
+      text-align: center;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.04);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      animation: fadeIn 0.3s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(14px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .icon-wrap {
+      position: relative;
+      width: 72px;
+      height: 72px;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .beacon {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: rgba(239, 68, 68, 0.16);
+      animation: beacon-pulse 2.2s infinite ease-in-out;
+    }
+    @keyframes beacon-pulse {
+      0% { transform: scale(0.85); opacity: 0.8; }
+      50% { transform: scale(1.25); opacity: 0.2; }
+      100% { transform: scale(0.85); opacity: 0.8; }
+    }
+    .icon-box {
+      position: relative;
+      width: 60px;
+      height: 60px;
+      border-radius: 16px;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #f87171;
+    }
+    h1 {
+      font-size: 26px;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 12px;
+      letter-spacing: -0.02em;
+    }
+    p {
+      font-size: 14px;
+      line-height: 1.55;
+      color: #a1a1aa;
+      margin-bottom: 28px;
+      max-width: 380px;
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      width: 100%;
+      margin-bottom: 24px;
+    }
+    .btn-play {
+      flex: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: #ffffff;
+      color: #000000;
+      padding: 13px 24px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      box-shadow: 0 4px 16px rgba(255, 255, 255, 0.12);
+      user-select: none;
+      border: none;
+    }
+    .btn-play:hover {
+      background: #f4f4f5;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(255, 255, 255, 0.22);
+    }
+    .btn-retry {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #e4e4e7;
+      padding: 13px 20px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+    .btn-retry:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+    }
+    .status-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #71717a;
+    }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #f59e0b;
+      animation: dot-blink 1.4s infinite ease-in-out;
+    }
+    @keyframes dot-blink {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.85); }
+    }
+  </style>
+</head>
+<body>
+  <div class="offline-container">
+    <div class="icon-wrap">
+      <div class="beacon"></div>
+      <div class="icon-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:28px; height:28px;">
+          <rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect>
+          <rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect>
+          <line x1="6" y1="6" x2="6.01" y2="6"></line>
+          <line x1="6" y1="18" x2="6.01" y2="18"></line>
+          <line x1="2" y1="2" x2="22" y2="22" stroke="#ef4444" stroke-width="2.5"></line>
+        </svg>
+      </div>
+    </div>
+    <h1>Server is Offline</h1>
+    <p>
+      The campus chat server is currently offline or undergoing maintenance. While we reconnect, explore our interactive games!
+    </p>
+
+    <div class="actions">
+      <a href="https://fun.afterclass.bond" class="btn-play" title="Play Games on fun.afterclass.bond">
+        <svg viewBox="0 0 24 24" fill="currentColor" style="width:18px; height:18px;">
+          <polygon points="5 3 19 12 5 21 5 3"></polygon>
+        </svg>
+        <span>Play</span>
+      </a>
+      <button type="button" class="btn-retry" id="btn-retry" onclick="retryConnection()" title="Retry Server Connection">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px; height:15px;">
+          <polyline points="23 4 23 10 17 10"></polyline>
+          <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+        </svg>
+        <span id="retry-text">Retry</span>
+      </button>
+    </div>
+
+    <div class="status-bar">
+      <span class="status-dot"></span>
+      <span id="status-text">Auto-reconnecting when server is active...</span>
+    </div>
+  </div>
+
+  <script>
+    async function checkHealth() {
+      try {
+        const res = await fetch('/api/colleges?_t=' + Date.now(), { cache: 'no-store' });
+        return res && res.ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function retryConnection() {
+      const btn = document.getElementById('btn-retry');
+      const txt = document.getElementById('retry-text');
+      const st = document.getElementById('status-text');
+      if (btn) btn.disabled = true;
+      if (txt) txt.textContent = 'Checking...';
+      if (st) st.textContent = 'Pinging server...';
+
+      const isUp = await checkHealth();
+      if (isUp) {
+        if (st) st.textContent = 'Server is back online! Redirecting...';
+        setTimeout(() => { window.location.href = '/'; }, 400);
+      } else {
+        if (st) st.textContent = 'Server is still offline. Try playing games above!';
+        setTimeout(() => {
+          if (btn) btn.disabled = false;
+          if (txt) txt.textContent = 'Retry';
+        }, 1000);
+      }
+    }
+
+    // Auto-poll every 4s
+    setInterval(async () => {
+      const isUp = await checkHealth();
+      if (isUp) {
+        const st = document.getElementById('status-text');
+        if (st) st.textContent = 'Server is back online! Redirecting...';
+        window.location.href = '/';
+      }
+    }, 4000);
+  </script>
+</body>
+</html>

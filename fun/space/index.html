@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/>
+  <title>Space // AfterClass</title>
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"/>
+  <meta http-equiv="Pragma" content="no-cache"/>
+  <meta http-equiv="Expires" content="0"/>
+  <meta name="description" content="A shared public digital space where people leave pieces of text behind."/>
+  <link rel="icon" type="image/svg+xml" href="/assets/afterclass-logo.svg?v=3"/>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=3"/>
+  <script src="/assets/game-telemetry.js" data-game="space"></script>
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    :root {
+      --bg: #ffffff;
+      --card-bg: #111218;
+      --card-border: rgba(0, 0, 0, 0.08);
+      --card-border-hover: rgba(0, 0, 0, 0.25);
+      --text-main: #ffffff;
+      --glow-color: rgba(0, 0, 0, 0.16);
+      --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg);
+      font-family: var(--font-family);
+      color: var(--text-main);
+      cursor: grab;
+      touch-action: none;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    body.dragging {
+      cursor: grabbing;
+    }
+
+    /* Infinite World Transform Container */
+    #world-viewport {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      overflow: hidden;
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    #world {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 0;
+      height: 0;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+
+    /* Floating Thought Cards (White Text on Dark Obsidian Pills) */
+    .thought-item {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      padding: 12px 26px;
+      border-radius: 999px;
+      background: var(--card-bg);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 400;
+      line-height: 1.45;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: box-shadow 0.25s ease, transform 0.15s ease;
+      will-change: left, top;
+      max-width: 480px;
+    }
+
+    .thought-item * {
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .thought-item.multiline {
+      white-space: normal;
+      border-radius: 20px;
+      padding: 14px 26px;
+    }
+
+    .thought-item:hover {
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25), 0 0 20px rgba(0, 0, 0, 0.08);
+      z-index: 50 !important;
+    }
+
+    .thought-item.is-dragging {
+      cursor: grabbing !important;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35), 0 0 24px rgba(0, 0, 0, 0.15) !important;
+      z-index: 100 !important;
+      transform: translate(-50%, -50%) scale(1.04) !important;
+      transition: none !important;
+    }
+
+    /* Thought Creation Bloom Ripple */
+    .bloom-ring {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      border: 1.5px solid rgba(17, 18, 24, 0.5);
+      pointer-events: none;
+      animation: bloomExpand 1.6s cubic-bezier(0.1, 0.8, 0.2, 1) forwards;
+      z-index: 10;
+    }
+
+    @keyframes bloomExpand {
+      0% {
+        width: 10px;
+        height: 10px;
+        opacity: 0.8;
+      }
+      100% {
+        width: 280px;
+        height: 280px;
+        opacity: 0;
+      }
+    }
+
+    /* Top Navigation Chrome */
+    header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      padding: 24px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .nav-left, .nav-right {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: #1a1a24;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.5px;
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+      cursor: pointer;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .nav-btn:hover {
+      background: #ffffff;
+      border-color: rgba(0, 0, 0, 0.2);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+    }
+
+    .nav-btn:active {
+      transform: translateY(1px);
+    }
+
+    /* Movable Text Box / Input Dock */
+    #input-dock {
+      position: fixed;
+      bottom: 40px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: min(90vw, 540px);
+      padding: 6px 8px 6px 14px;
+      background: #111218;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 999px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.2), 0 2px 8px rgba(0, 0, 0, 0.12);
+      transition: box-shadow 0.2s ease, border-color 0.2s ease;
+      cursor: default;
+    }
+
+    #input-dock.is-dragging {
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      cursor: move;
+    }
+
+    .drag-handle {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 255, 255, 0.4);
+      cursor: move;
+      padding: 6px;
+      border-radius: 50%;
+      transition: color 0.2s ease;
+    }
+
+    .drag-handle:hover {
+      color: #ffffff;
+    }
+
+    #thought-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      font-family: inherit;
+      font-size: 15px;
+      color: #ffffff;
+      padding: 10px 4px;
+      letter-spacing: -0.01em;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    #thought-input::placeholder {
+      color: rgba(255, 255, 255, 0.45);
+      font-weight: 400;
+    }
+
+    #submit-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: #ffffff;
+      color: #000000;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    #submit-btn:disabled {
+      background: rgba(255, 255, 255, 0.15);
+      color: rgba(255, 255, 255, 0.3);
+      cursor: not-allowed;
+      transform: none !important;
+      box-shadow: none !important;
+    }
+
+    #submit-btn:not(:disabled):hover {
+      background: #ffffff;
+      transform: scale(1.08);
+      box-shadow: 0 0 16px rgba(255, 255, 255, 0.4);
+    }
+
+    #submit-btn:not(:disabled):active {
+      transform: scale(0.96);
+    }
+
+    #submit-btn svg {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* Modal / Detail Card Overlay */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(0, 0, 0, 0.3);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: min(90vw, 420px);
+      background: #111218;
+      border-radius: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+      padding: 30px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      color: #ffffff;
+      transform: scale(0.95);
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .modal-overlay.active .modal-card {
+      transform: scale(1);
+    }
+
+    .modal-thought-text {
+      font-size: 19px;
+      font-weight: 400;
+      line-height: 1.5;
+      color: #ffffff;
+      word-break: break-word;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn-action {
+      flex: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 11px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #ffffff;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-action:hover {
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    .btn-action.primary {
+      background: #ffffff;
+      color: #000000;
+      border-color: #ffffff;
+      font-weight: 600;
+    }
+
+    .btn-action.primary:hover {
+      background: #f0f0f5;
+    }
+
+    /* Mobile Phone View Optimization */
+    @media (max-width: 768px) {
+      header {
+        padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+      }
+      .nav-left, .nav-right {
+        gap: 6px;
+      }
+      .nav-btn {
+        padding: 6px 12px;
+        font-size: 11.5px;
+        letter-spacing: 0.2px;
+      }
+      .thought-item {
+        padding: 9px 18px;
+        font-size: 13.5px;
+        max-width: min(85vw, 420px);
+        -webkit-tap-highlight-color: transparent;
+      }
+      .thought-item.multiline {
+        padding: 10px 18px;
+      }
+      #input-dock {
+        bottom: max(14px, env(safe-area-inset-bottom));
+        width: min(94vw, 500px);
+        padding: 5px 6px 5px 12px;
+      }
+      #thought-input {
+        font-size: 14px;
+        padding: 7px 4px;
+      }
+      .btn-submit {
+        width: 34px;
+        height: 34px;
+      }
+      .modal-card {
+        padding: 22px 20px;
+        border-radius: 20px;
+      }
+      .modal-thought-text {
+        font-size: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+
+
+  <!-- Navigation -->
+  <header>
+    <div class="nav-left">
+      <a href="/" class="nav-btn" title="Back to Games Portal">← Games</a>
+    </div>
+    <div class="nav-right">
+      <button id="btn-sound" class="nav-btn" title="Ambient Sound">Sound: Off</button>
+      <button id="btn-center" class="nav-btn" title="Return to Center">Center</button>
+    </div>
+  </header>
+
+  <!-- Interactive Infinite 2.5D Space -->
+  <div id="world-viewport">
+    <div id="world"></div>
+  </div>
+
+  <!-- Movable Text Box / Input Dock -->
+  <div id="input-dock">
+    <div class="drag-handle" id="dock-drag-handle" title="Drag to place text anywhere">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/>
+        <circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/>
+        <circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/>
+      </svg>
+    </div>
+    <input type="text" id="thought-input" placeholder="Leave something here..." maxlength="140" autocomplete="off" spellcheck="false"/>
+    <button id="submit-btn" disabled title="Leave text here">
+      <svg viewBox="0 0 24 24">
+        <line x1="12" y1="19" x2="12" y2="5"></line>
+        <polyline points="5 12 12 5 19 12"></polyline>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Thought Detail Modal -->
+  <div class="modal-overlay" id="thought-modal">
+    <div class="modal-card">
+      <div class="modal-thought-text" id="modal-text"></div>
+      <div class="modal-actions">
+        <button class="btn-action primary" id="btn-close-thought">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+
+
+    // -------------------------------------------------------------
+    // Ambient Audio Engine (Quiet Minimal Space Drone)
+    // -------------------------------------------------------------
+    let audioCtx = null;
+    let soundEnabled = false;
+    let droneOsc1 = null;
+    let droneGain = null;
+
+    function initAudio() {
+      if (audioCtx) return;
+      try {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        droneGain = audioCtx.createGain();
+        droneGain.gain.setValueAtTime(0, audioCtx.currentTime);
+        droneGain.connect(audioCtx.destination);
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(240, audioCtx.currentTime);
+        filter.connect(droneGain);
+
+        droneOsc1 = audioCtx.createOscillator();
+        droneOsc1.type = 'sine';
+        droneOsc1.frequency.setValueAtTime(55, audioCtx.currentTime);
+        droneOsc1.connect(filter);
+        droneOsc1.start();
+      } catch (e) {}
+    }
+
+    function toggleAudio() {
+      initAudio();
+      if (!audioCtx) return;
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      soundEnabled = !soundEnabled;
+      const btnSound = document.getElementById('btn-sound');
+      btnSound.textContent = soundEnabled ? 'Sound: On' : 'Sound: Off';
+      const targetGain = soundEnabled ? 0.06 : 0;
+      droneGain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.8);
+    }
+
+    function playChime(freq = 520, duration = 1.0) {
+      if (!soundEnabled || !audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.4, audioCtx.currentTime + duration);
+
+        g.gain.setValueAtTime(0.08, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    const btnSound = document.getElementById('btn-sound');
+    if (btnSound) {
+      btnSound.addEventListener('click', toggleAudio);
+      btnSound.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        toggleAudio();
+      });
+    }
+
+    // -------------------------------------------------------------
+    // Infinite 2.5D World & Camera System
+    // -------------------------------------------------------------
+    const viewport = document.getElementById('world-viewport');
+    const world = document.getElementById('world');
+
+    const camera = {
+      x: 0,
+      y: 0,
+      zoom: 1.0,
+      targetX: 0,
+      targetY: 0,
+      targetZoom: 1.0
+    };
+
+    let isDragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let camStartX = 0;
+    let camStartY = 0;
+    let hasMovedMouse = false;
+
+    viewport.addEventListener('mousedown', (e) => {
+      if (e.target.closest('.thought-item') || e.target.closest('#input-dock') || e.target.closest('header')) {
+        return;
+      }
+      isDragging = true;
+      hasMovedMouse = false;
+      document.body.classList.add('dragging');
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      camStartX = camera.targetX;
+      camStartY = camera.targetY;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      // 1. Dragging a thought block
+      if (activeDraggedThought) {
+        const dx = (e.clientX - thoughtDragMouseStartX) / camera.zoom;
+        const dy = (e.clientY - thoughtDragMouseStartY) / camera.zoom;
+        if (Math.hypot(dx, dy) > 4) {
+          thoughtHasMoved = true;
+        }
+        activeDraggedThought.x = thoughtStartX + dx;
+        activeDraggedThought.y = thoughtStartY + dy;
+
+        const now = performance.now();
+        dragSamples.push({ x: activeDraggedThought.x, y: activeDraggedThought.y, t: now });
+        if (dragSamples.length > 5) dragSamples.shift();
+        return;
+      }
+
+      // 2. Dragging the camera viewport
+      if (!isDragging) return;
+      const dx = (e.clientX - dragStartX) / camera.zoom;
+      const dy = (e.clientY - dragStartY) / camera.zoom;
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+        hasMovedMouse = true;
+      }
+      camera.targetX = camStartX - dx;
+      camera.targetY = camStartY - dy;
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (activeDraggedThought) {
+        const el = thoughtElements.get(activeDraggedThought.id);
+        if (el) el.classList.remove('is-dragging');
+
+        const now = performance.now();
+        if (dragSamples.length >= 2) {
+          const first = dragSamples[0];
+          const last = dragSamples[dragSamples.length - 1];
+          const dt = last.t - first.t;
+          // If cursor stopped moving before releasing mouse (> 70ms), stay put
+          if (now - last.t > 70 || dt < 15) {
+            activeDraggedThought.vx = 0;
+            activeDraggedThought.vy = 0;
+          } else {
+            const rawVx = ((last.x - first.x) / dt) * 16.6;
+            const rawVy = ((last.y - first.y) / dt) * 16.6;
+            const maxV = 12;
+            activeDraggedThought.vx = Math.max(-maxV, Math.min(maxV, rawVx * 0.6));
+            activeDraggedThought.vy = Math.max(-maxV, Math.min(maxV, rawVy * 0.6));
+          }
+        } else {
+          activeDraggedThought.vx = 0;
+          activeDraggedThought.vy = 0;
+        }
+
+        if (!thoughtHasMoved) {
+          openThoughtModal(activeDraggedThought);
+        }
+        activeDraggedThought = null;
+      }
+
+      if (isDragging) {
+        isDragging = false;
+        document.body.classList.remove('dragging');
+      }
+    });
+
+    // Mobile Phone Touch Panning & Pinch-to-Zoom
+    let initialPinchDist = null;
+    let initialPinchZoom = 1;
+
+    viewport.addEventListener('touchstart', (e) => {
+      if (e.target.closest('.thought-item') || e.target.closest('#input-dock') || e.target.closest('header')) {
+        return;
+      }
+      if (e.touches.length === 1) {
+        isDragging = true;
+        hasMovedMouse = false;
+        dragStartX = e.touches[0].clientX;
+        dragStartY = e.touches[0].clientY;
+        camStartX = camera.targetX;
+        camStartY = camera.targetY;
+        initialPinchDist = null;
+      } else if (e.touches.length === 2) {
+        isDragging = false;
+        initialPinchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        initialPinchZoom = camera.targetZoom;
+      }
+    }, { passive: true });
+
+    window.addEventListener('touchmove', (e) => {
+      if (activeDraggedThought && e.touches.length > 0) {
+        const touch = e.touches[0];
+        const dx = (touch.clientX - thoughtDragMouseStartX) / camera.zoom;
+        const dy = (touch.clientY - thoughtDragMouseStartY) / camera.zoom;
+        if (Math.hypot(dx, dy) > 4) {
+          thoughtHasMoved = true;
+        }
+        activeDraggedThought.x = thoughtStartX + dx;
+        activeDraggedThought.y = thoughtStartY + dy;
+
+        const now = performance.now();
+        dragSamples.push({ x: activeDraggedThought.x, y: activeDraggedThought.y, t: now });
+        if (dragSamples.length > 5) dragSamples.shift();
+        if (e.cancelable) e.preventDefault();
+        return;
+      }
+
+      if (isDragging && e.touches.length === 1) {
+        const touch = e.touches[0];
+        const dx = (touch.clientX - dragStartX) / camera.zoom;
+        const dy = (touch.clientY - dragStartY) / camera.zoom;
+        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+          hasMovedMouse = true;
+        }
+        camera.targetX = camStartX - dx;
+        camera.targetY = camStartY - dy;
+        if (e.cancelable) e.preventDefault();
+      } else if (e.touches.length === 2 && initialPinchDist) {
+        const currentDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        if (currentDist > 0 && initialPinchDist > 0) {
+          const factor = currentDist / initialPinchDist;
+          camera.targetZoom = Math.max(0.25, Math.min(2.0, initialPinchZoom * factor));
+        }
+        if (e.cancelable) e.preventDefault();
+      }
+    }, { passive: false });
+
+    window.addEventListener('touchend', () => {
+      if (activeDraggedThought) {
+        const el = thoughtElements.get(activeDraggedThought.id);
+        if (el) el.classList.remove('is-dragging');
+
+        const now = performance.now();
+        if (dragSamples.length >= 2) {
+          const first = dragSamples[0];
+          const last = dragSamples[dragSamples.length - 1];
+          const dt = last.t - first.t;
+          if (now - last.t > 70 || dt < 15) {
+            activeDraggedThought.vx = 0;
+            activeDraggedThought.vy = 0;
+          } else {
+            const rawVx = ((last.x - first.x) / dt) * 16.6;
+            const rawVy = ((last.y - first.y) / dt) * 16.6;
+            const maxV = 12;
+            activeDraggedThought.vx = Math.max(-maxV, Math.min(maxV, rawVx * 0.6));
+            activeDraggedThought.vy = Math.max(-maxV, Math.min(maxV, rawVy * 0.6));
+          }
+        } else {
+          activeDraggedThought.vx = 0;
+          activeDraggedThought.vy = 0;
+        }
+
+        if (!thoughtHasMoved) {
+          openThoughtModal(activeDraggedThought);
+        }
+        activeDraggedThought = null;
+      }
+
+      if (isDragging) {
+        isDragging = false;
+      }
+      initialPinchDist = null;
+    }, { passive: true });
+
+    // Zoom on wheel towards cursor
+    window.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const zoomFactor = e.deltaY < 0 ? 1.12 : 0.89;
+      const newZoom = Math.max(0.35, Math.min(2.4, camera.targetZoom * zoomFactor));
+
+      const mouseX = e.clientX - window.innerWidth / 2;
+      const mouseY = e.clientY - window.innerHeight / 2;
+
+      camera.targetX += (mouseX / camera.targetZoom) - (mouseX / newZoom);
+      camera.targetY += (mouseY / camera.targetZoom) - (mouseY / newZoom);
+      camera.targetZoom = newZoom;
+    }, { passive: false });
+
+    function scatterThoughtsAroundCenter() {
+      if (!thoughts || thoughts.length === 0) return;
+      const count = thoughts.length;
+      const baseAngles = [];
+      for (let i = 0; i < count; i++) {
+        baseAngles.push((i / count) * Math.PI * 2);
+      }
+      for (let i = baseAngles.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const temp = baseAngles[i];
+        baseAngles[i] = baseAngles[j];
+        baseAngles[j] = temp;
+      }
+
+      thoughts.forEach((t, i) => {
+        const angle = baseAngles[i] + (Math.random() - 0.5) * 0.75;
+        const radius = 150 + Math.random() * 220;
+        const jitterX = (Math.random() - 0.5) * 55;
+        const jitterY = (Math.random() - 0.5) * 45;
+        t.x = Math.round(Math.cos(angle) * radius + jitterX);
+        t.y = Math.round(Math.sin(angle) * (radius * 0.72) + jitterY);
+        t.vx = (Math.random() - 0.5) * 0.6;
+        t.vy = (Math.random() - 0.5) * 0.6;
+      });
+    }
+
+    // Center button & Nav link fast touch handling
+    const btnCenter = document.getElementById('btn-center');
+    function recenterCamera() {
+      camera.targetX = 0;
+      camera.targetY = 0;
+      camera.targetZoom = 1.0;
+      scatterThoughtsAroundCenter();
+    }
+    if (btnCenter) {
+      btnCenter.addEventListener('click', recenterCamera);
+      btnCenter.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        recenterCamera();
+      });
+    }
+
+    const navGamesLink = document.querySelector('.nav-left a');
+    if (navGamesLink) {
+      navGamesLink.addEventListener('touchend', () => {
+        window.location.href = navGamesLink.getAttribute('href') || '/';
+      });
+    }
+
+    // Keyboard Shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT') {
+        if (e.key === 'Escape') e.target.blur();
+        return;
+      }
+      if (e.key === 'Escape') {
+        closeModals();
+      } else if (e.key === '0' || e.key.toLowerCase() === 'r') {
+        camera.targetX = 0;
+        camera.targetY = 0;
+        camera.targetZoom = 1.0;
+      } else if (e.key === '/') {
+        e.preventDefault();
+        document.getElementById('thought-input').focus();
+      }
+    });
+
+    // -------------------------------------------------------------
+    // Thoughts State & Organic Floating Physics (No star, no number)
+    // -------------------------------------------------------------
+    let thoughts = [];
+    const thoughtElements = new Map(); // id -> DOMElement
+
+    let activeDraggedThought = null;
+    let thoughtDragMouseStartX = 0;
+    let thoughtDragMouseStartY = 0;
+    let thoughtStartX = 0;
+    let thoughtStartY = 0;
+    let thoughtHasMoved = false;
+    let dragSamples = [];
+
+    function createThoughtElement(t) {
+      const el = document.createElement('div');
+      el.className = 'thought-item';
+      if (t.text.length > 45) {
+        el.classList.add('multiline');
+      }
+
+      // Depth layer properties
+      const z = t.z || 1.0;
+      el.style.opacity = Math.max(0.7, Math.min(1.0, 0.7 + (z - 0.7) * 0.4));
+      el.style.fontSize = `${Math.round(15 * Math.sqrt(z))}px`;
+
+      // Pure text only: no star, no number
+      el.innerHTML = `<span>${t.text}</span>`;
+
+      // Prevent native ghost drag
+      el.addEventListener('dragstart', (e) => e.preventDefault());
+
+      // Mouse drag start on thought
+      el.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        activeDraggedThought = t;
+        thoughtHasMoved = false;
+        thoughtDragMouseStartX = e.clientX;
+        thoughtDragMouseStartY = e.clientY;
+        thoughtStartX = t.x;
+        thoughtStartY = t.y;
+        dragSamples = [{ x: t.x, y: t.y, t: performance.now() }];
+        t.vx = 0;
+        t.vy = 0;
+
+        el.classList.add('is-dragging');
+      });
+
+      // Touch drag start on thought for mobile phones
+      el.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        const touch = e.touches[0];
+        activeDraggedThought = t;
+        thoughtHasMoved = false;
+        thoughtDragMouseStartX = touch.clientX;
+        thoughtDragMouseStartY = touch.clientY;
+        thoughtStartX = t.x;
+        thoughtStartY = t.y;
+        dragSamples = [{ x: t.x, y: t.y, t: performance.now() }];
+        t.vx = 0;
+        t.vy = 0;
+
+        el.classList.add('is-dragging');
+      }, { passive: true });
+
+      world.appendChild(el);
+      return el;
+    }
+
+    // -------------------------------------------------------------
+    // Physics & Collision Repulsion Engine ("Repile")
+    // -------------------------------------------------------------
+    function updateThoughtsPhysics(now) {
+      // 1. Move free thoughts by ambient micro-drift, velocity, and air damping
+      for (let i = 0; i < thoughts.length; i++) {
+        const t = thoughts[i];
+        if (t === activeDraggedThought) continue;
+
+        if (t.phase === undefined) {
+          t.phase = ((i * 1.618) % 1) * Math.PI * 2;
+        }
+        // Gentle organic zero-g breathing drift
+        const driftX = Math.cos(now * 0.0006 + t.phase) * 0.20;
+        const driftY = Math.sin(now * 0.00045 + t.phase * 1.3) * 0.20;
+        t.x += driftX;
+        t.y += driftY;
+
+        if (t.vx || t.vy) {
+          t.x += t.vx;
+          t.y += t.vy;
+          t.vx *= 0.90;
+          t.vy *= 0.90;
+          if (Math.abs(t.vx) < 0.01) t.vx = 0;
+          if (Math.abs(t.vy) < 0.01) t.vy = 0;
+        }
+      }
+
+      // 2. Inter-thought collision detection & soft repulsion ("repile")
+      const ITERATIONS = 2;
+      for (let iter = 0; iter < ITERATIONS; iter++) {
+        for (let i = 0; i < thoughts.length; i++) {
+          const ti = thoughts[i];
+          const elI = thoughtElements.get(ti.id);
+          if (elI && (!ti.w || !ti.h)) {
+            ti.w = elI.offsetWidth || (ti.text.length * 9 + 52);
+            ti.h = elI.offsetHeight || 44;
+          }
+          const wi = (ti.w || 160) / 2;
+          const hi = (ti.h || 44) / 2;
+
+          for (let j = i + 1; j < thoughts.length; j++) {
+            const tj = thoughts[j];
+            const elJ = thoughtElements.get(tj.id);
+            if (elJ && (!tj.w || !tj.h)) {
+              tj.w = elJ.offsetWidth || (tj.text.length * 9 + 52);
+              tj.h = elJ.offsetHeight || 44;
+            }
+            const wj = (tj.w || 160) / 2;
+            const hj = (tj.h || 44) / 2;
+
+            // Target separation distance with safety padding
+            const targetDistX = wi + wj + 14;
+            const targetDistY = hi + hj + 12;
+
+            const dx = tj.x - ti.x;
+            const dy = tj.y - ti.y;
+            const absDx = Math.abs(dx);
+            const absDy = Math.abs(dy);
+
+            // Fast bounding box rejection
+            if (absDx >= targetDistX || absDy >= targetDistY) continue;
+
+            // Normalized distance metric for rounded pill shape
+            const nx = dx / targetDistX;
+            const ny = dy / targetDistY;
+            const distSq = nx * nx + ny * ny;
+
+            if (distSq < 1.0) {
+              const dist = Math.sqrt(distSq);
+              const dirX = dist > 0.0001 ? (nx / dist) : (Math.random() > 0.5 ? 1 : -1);
+              const dirY = dist > 0.0001 ? (ny / dist) : (Math.random() > 0.5 ? 0.5 : -0.5);
+
+              const penetration = 1.0 - dist;
+
+              // Soft, bounded repulsion force - strictly capped so it never spikes
+              const pushMag = Math.min(8, penetration * 14);
+              const pushX = dirX * pushMag;
+              const pushY = dirY * pushMag;
+
+              if (ti === activeDraggedThought) {
+                // ti is held by user: tj gets pushed away gently
+                tj.x += pushX;
+                tj.y += pushY;
+                tj.vx = Math.max(-5, Math.min(5, (tj.vx || 0) + pushX * 0.15));
+                tj.vy = Math.max(-5, Math.min(5, (tj.vy || 0) + pushY * 0.15));
+              } else if (tj === activeDraggedThought) {
+                // tj is held by user: ti gets pushed away gently
+                ti.x -= pushX;
+                ti.y -= pushY;
+                ti.vx = Math.max(-5, Math.min(5, (ti.vx || 0) - pushX * 0.15));
+                ti.vy = Math.max(-5, Math.min(5, (ti.vy || 0) - pushY * 0.15));
+              } else {
+                // Both are free: push both apart symmetrically
+                ti.x -= pushX * 0.5;
+                ti.y -= pushY * 0.5;
+                tj.x += pushX * 0.5;
+                tj.y += pushY * 0.5;
+
+                ti.vx = Math.max(-4, Math.min(4, (ti.vx || 0) - pushX * 0.06));
+                ti.vy = Math.max(-4, Math.min(4, (ti.vy || 0) - pushY * 0.06));
+                tj.vx = Math.max(-4, Math.min(4, (tj.vx || 0) + pushX * 0.06));
+                tj.vy = Math.max(-4, Math.min(4, (tj.vy || 0) + pushY * 0.06));
+              }
+            }
+          }
+        }
+      }
+
+      // 3. Render thoughts at their exact physical coordinates
+      for (let i = 0; i < thoughts.length; i++) {
+        const t = thoughts[i];
+        let el = thoughtElements.get(t.id);
+        if (!el) {
+          el = createThoughtElement(t);
+          thoughtElements.set(t.id, el);
+        }
+
+        // Cache element size once rendered
+        if (!t.w && el.offsetWidth) {
+          t.w = el.offsetWidth;
+          t.h = el.offsetHeight;
+        }
+
+        el.style.left = `${t.x}px`;
+        el.style.top = `${t.y}px`;
+      }
+
+      // 4. Immediately clean up deleted thoughts from DOM in real time
+      const currentThoughtIds = new Set(thoughts.map(t => t.id));
+      for (const [tid, tel] of thoughtElements.entries()) {
+        if (!currentThoughtIds.has(tid)) {
+          tel.remove();
+          thoughtElements.delete(tid);
+        }
+      }
+    }
+
+    function triggerBloom(x, y) {
+      const ring = document.createElement('div');
+      ring.className = 'bloom-ring';
+      ring.style.left = `${x}px`;
+      ring.style.top = `${y}px`;
+      world.appendChild(ring);
+      setTimeout(() => ring.remove(), 1600);
+    }
+
+    // -------------------------------------------------------------
+    // Dynamic Backend URL & Real-Time WebSocket Connection
+    // -------------------------------------------------------------
+    function getApiBaseUrl() {
+      if (typeof window !== "undefined" && window.location) {
+        const host = window.location.hostname;
+        if (host === "localhost" || host === "127.0.0.1" || host.startsWith("192.168.") || host.startsWith("10.") || host.startsWith("172.")) {
+          const port = window.location.port ? (window.location.port === "3001" || window.location.port === "3000" ? "8000" : window.location.port) : "8000";
+          return `${window.location.protocol}//${host}:${port}`;
+        }
+      }
+      return "https://api.afterclass.bond";
+    }
+
+    function getWsUrl() {
+      const api = getApiBaseUrl();
+      const wsProto = api.startsWith("https") ? "wss:" : "ws:";
+      const hostPart = api.replace(/^https?:\/\//, "");
+      return `${wsProto}//${hostPart}/ws?college=mtisep`;
+    }
+
+    let spaceWs = null;
+    let wsReconnectTimer = null;
+
+    function connectSpaceWs() {
+      if (spaceWs && (spaceWs.readyState === WebSocket.OPEN || spaceWs.readyState === WebSocket.CONNECTING)) {
+        return;
+      }
+      try {
+        const wsUrl = getWsUrl();
+        spaceWs = new WebSocket(wsUrl);
+
+        spaceWs.onopen = () => {
+          if (spaceWs._pingInterval) clearInterval(spaceWs._pingInterval);
+          spaceWs._pingInterval = setInterval(() => {
+            if (spaceWs && spaceWs.readyState === WebSocket.OPEN) {
+              spaceWs.send(JSON.stringify({ type: "ping" }));
+            }
+          }, 25000);
+        };
+
+        spaceWs.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            if (data.type === "space_message" && data.message) {
+              handleIncomingSpaceMessage(data.message);
+            } else if (data.type === "space_delete") {
+              handleIncomingSpaceDelete(data.id, data.delete_all);
+            }
+          } catch (err) {}
+        };
+
+        spaceWs.onclose = () => {
+          if (spaceWs && spaceWs._pingInterval) clearInterval(spaceWs._pingInterval);
+          spaceWs = null;
+          if (!wsReconnectTimer) {
+            wsReconnectTimer = setTimeout(() => {
+              wsReconnectTimer = null;
+              connectSpaceWs();
+            }, 3000);
+          }
+        };
+
+        spaceWs.onerror = () => {
+          try { spaceWs.close(); } catch (e) {}
+        };
+      } catch (e) {}
+    }
+
+    function handleIncomingSpaceMessage(msg) {
+      if (!msg || !msg.id) return;
+      const existing = thoughts.find(t => t.id === msg.id);
+      if (existing) {
+        existing.text = msg.text;
+        existing.echoes = msg.echoes || existing.echoes || 1;
+        existing.isLocal = false;
+      } else {
+        msg.phase = msg.phase || (Math.random() * Math.PI * 2);
+        msg.vx = 0;
+        msg.vy = 0;
+        msg.isLocal = false;
+        thoughts.push(msg);
+        triggerBloom(msg.x, msg.y);
+      }
+    }
+
+    function handleIncomingSpaceDelete(delId, deleteAll) {
+      if (deleteAll) {
+        thoughts = [];
+      } else if (delId) {
+        thoughts = thoughts.filter(t => t.id !== delId);
+      }
+    }
+
+    // -------------------------------------------------------------
+    // API Synchronization & Real-Time Polling
+    // -------------------------------------------------------------
+    let isInitialLoad = true;
+    async function loadThoughts() {
+      const apiBase = getApiBaseUrl();
+      const endpoints = [
+        `${apiBase}/api/space/messages`,
+        "https://api.afterclass.bond/api/space/messages",
+        "/api/space/messages"
+      ];
+
+      let incoming = null;
+      for (const ep of endpoints) {
+        try {
+          const res = await fetch(ep, { cache: "no-store" });
+          if (res.ok) {
+            const json = await res.json();
+            if (Array.isArray(json)) {
+              incoming = json;
+              break;
+            } else if (json && json.status === "ok" && Array.isArray(json.messages)) {
+              incoming = json.messages;
+              break;
+            }
+          }
+        } catch (e) {}
+      }
+
+      if (incoming !== null) {
+        applyIncomingMessages(incoming);
+        isInitialLoad = false;
+      }
+    }
+
+    function applyIncomingMessages(incoming) {
+      if (!Array.isArray(incoming)) return;
+      const existingMap = new Map();
+      thoughts.forEach(t => existingMap.set(t.id, t));
+
+      const merged = [];
+      for (const msg of incoming) {
+        if (existingMap.has(msg.id)) {
+          // Preserve current live position and physics state of existing thought
+          const existing = existingMap.get(msg.id);
+          existing.text = msg.text;
+          existing.echoes = msg.echoes || existing.echoes || 1;
+          existing.isLocal = false;
+          merged.push(existing);
+        } else {
+          // Brand new thought arriving from another user or initial load
+          msg.phase = msg.phase || (Math.random() * Math.PI * 2);
+          msg.vx = 0;
+          msg.vy = 0;
+          msg.isLocal = false;
+          merged.push(msg);
+          if (!isInitialLoad) {
+            triggerBloom(msg.x, msg.y);
+          }
+        }
+      }
+
+      // Retain freshly posted local thoughts (within last 15s) in case network is still propagating
+      const incomingIds = new Set(incoming.map(m => m.id));
+      const nowSec = Math.floor(Date.now() / 1000);
+      for (const t of thoughts) {
+        if (!incomingIds.has(t.id)) {
+          if (t.isLocal && t.time && (nowSec - t.time < 15)) {
+            merged.push(t);
+          }
+        }
+      }
+
+      thoughts = merged;
+    }
+
+    setInterval(loadThoughts, 2000);
+    loadThoughts();
+    connectSpaceWs();
+
+    // -------------------------------------------------------------
+    // Movable Text Box (Drag & Leave anywhere in Space)
+    // -------------------------------------------------------------
+    const inputDock = document.getElementById('input-dock');
+    const dragHandle = document.getElementById('dock-drag-handle');
+    const thoughtInput = document.getElementById('thought-input');
+    const submitBtn = document.getElementById('submit-btn');
+
+    let isDockDragging = false;
+    let dockOffsetX = 0;
+    let dockOffsetY = 0;
+    let dockHasMoved = false;
+
+    function onDockPointerDown(e) {
+      // Don't drag if clicking directly inside input or submit button
+      if (e.target === thoughtInput || e.target.closest('#submit-btn')) {
+        return;
+      }
+      isDockDragging = true;
+      inputDock.classList.add('is-dragging');
+
+      const rect = inputDock.getBoundingClientRect();
+      dockOffsetX = e.clientX - (rect.left + rect.width / 2);
+      dockOffsetY = e.clientY - (rect.top + rect.height / 2);
+
+      // Switch from bottom fixed to explicit screen coordinates
+      inputDock.style.bottom = 'auto';
+      inputDock.style.left = `${e.clientX - dockOffsetX}px`;
+      inputDock.style.top = `${e.clientY - dockOffsetY}px`;
+      inputDock.style.transform = 'translate(-50%, -50%)';
+      dockHasMoved = true;
+    }
+
+    dragHandle.addEventListener('mousedown', onDockPointerDown);
+    inputDock.addEventListener('mousedown', onDockPointerDown);
+
+    function onDockTouchStart(e) {
+      if (e.target === thoughtInput || e.target.closest('#submit-btn')) {
+        return;
+      }
+      if (e.touches.length !== 1) return;
+      const touch = e.touches[0];
+      isDockDragging = true;
+      inputDock.classList.add('is-dragging');
+
+      const rect = inputDock.getBoundingClientRect();
+      dockOffsetX = touch.clientX - (rect.left + rect.width / 2);
+      dockOffsetY = touch.clientY - (rect.top + rect.height / 2);
+
+      inputDock.style.bottom = 'auto';
+      inputDock.style.left = `${touch.clientX - dockOffsetX}px`;
+      inputDock.style.top = `${touch.clientY - dockOffsetY}px`;
+      inputDock.style.transform = 'translate(-50%, -50%)';
+      dockHasMoved = true;
+    }
+
+    dragHandle.addEventListener('touchstart', onDockTouchStart, { passive: true });
+    inputDock.addEventListener('touchstart', onDockTouchStart, { passive: true });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isDockDragging) return;
+      const x = Math.max(80, Math.min(window.innerWidth - 80, e.clientX - dockOffsetX));
+      const y = Math.max(60, Math.min(window.innerHeight - 60, e.clientY - dockOffsetY));
+
+      inputDock.style.left = `${x}px`;
+      inputDock.style.top = `${y}px`;
+    });
+
+    window.addEventListener('touchmove', (e) => {
+      if (!isDockDragging || e.touches.length !== 1) return;
+      const touch = e.touches[0];
+      const x = Math.max(80, Math.min(window.innerWidth - 80, touch.clientX - dockOffsetX));
+      const y = Math.max(60, Math.min(window.innerHeight - 60, touch.clientY - dockOffsetY));
+
+      inputDock.style.left = `${x}px`;
+      inputDock.style.top = `${y}px`;
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+
+    window.addEventListener('mouseup', () => {
+      if (isDockDragging) {
+        isDockDragging = false;
+        inputDock.classList.remove('is-dragging');
+      }
+    });
+
+    window.addEventListener('touchend', () => {
+      if (isDockDragging) {
+        isDockDragging = false;
+        inputDock.classList.remove('is-dragging');
+      }
+    }, { passive: true });
+
+    thoughtInput.addEventListener('input', () => {
+      submitBtn.disabled = thoughtInput.value.trim().length === 0;
+    });
+
+    thoughtInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !submitBtn.disabled) {
+        e.preventDefault();
+        submitThought();
+      }
+    });
+
+    submitBtn.addEventListener('click', submitThought);
+
+    let isSubmitting = false;
+
+    async function submitThought() {
+      const text = thoughtInput.value.trim();
+      if (!text || isSubmitting) return;
+
+      isSubmitting = true;
+      submitBtn.disabled = true;
+
+      // Calculate the exact world coordinates where the text box is currently sitting!
+      const rect = inputDock.getBoundingClientRect();
+      const screenCenterX = rect.left + rect.width / 2;
+      const screenCenterY = rect.top + rect.height / 2;
+
+      const viewCenterX = window.innerWidth / 2;
+      const viewCenterY = window.innerHeight / 2;
+
+      // Transform screen center of text box into infinite 2.5D space coordinates
+      const spawnX = Math.round(camera.x + (screenCenterX - viewCenterX) / camera.zoom);
+      const spawnY = Math.round(camera.y + (screenCenterY - viewCenterY) / camera.zoom);
+      const spawnZ = +(Math.random() * 0.3 + 0.9).toFixed(2);
+
+      const apiBase = getApiBaseUrl();
+      const endpoints = [
+        `${apiBase}/api/space/messages`,
+        "https://api.afterclass.bond/api/space/messages",
+        "/api/space/messages"
+      ];
+
+      try {
+        let savedMsg = null;
+        for (const ep of endpoints) {
+          try {
+            const res = await fetch(ep, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                text: text,
+                x: spawnX,
+                y: spawnY,
+                z: spawnZ
+              })
+            });
+            if (res.ok) {
+              const result = await res.json();
+              if (result.status === 'ok' && result.message) {
+                savedMsg = result.message;
+                break;
+              }
+            }
+          } catch (e) {}
+        }
+
+        const newMsg = savedMsg || {
+          id: 'm_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+          text: text,
+          x: spawnX,
+          y: spawnY,
+          z: spawnZ,
+          time: Math.floor(Date.now() / 1000),
+          echoes: 1,
+          isLocal: true
+        };
+
+        newMsg.phase = Math.random() * Math.PI * 2;
+        newMsg.vx = 0;
+        newMsg.vy = 0;
+
+        if (!thoughts.some(t => t.id === newMsg.id)) {
+          thoughts.push(newMsg);
+        }
+
+        triggerBloom(newMsg.x, newMsg.y);
+        playChime(740, 1.2);
+
+        thoughtInput.value = '';
+        thoughtInput.blur();
+      } catch (e) {
+      } finally {
+        isSubmitting = false;
+        submitBtn.disabled = thoughtInput.value.trim().length === 0;
+      }
+    }
+
+    // -------------------------------------------------------------
+    // Thought Detail Modal
+    // -------------------------------------------------------------
+    const thoughtModal = document.getElementById('thought-modal');
+    const modalText = document.getElementById('modal-text');
+
+    function openThoughtModal(t) {
+      modalText.textContent = t.text;
+      thoughtModal.classList.add('active');
+    }
+
+    function closeModals() {
+      thoughtModal.classList.remove('active');
+    }
+
+    const btnCloseThought = document.getElementById('btn-close-thought');
+    if (btnCloseThought) {
+      btnCloseThought.addEventListener('click', closeModals);
+      btnCloseThought.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        closeModals();
+      });
+    }
+    thoughtModal.addEventListener('click', (e) => {
+      if (e.target === thoughtModal) closeModals();
+    });
+    thoughtModal.addEventListener('touchend', (e) => {
+      if (e.target === thoughtModal) {
+        e.preventDefault();
+        closeModals();
+      }
+    });
+
+    // -------------------------------------------------------------
+    // Main 60 FPS Render & Camera Loop
+    // -------------------------------------------------------------
+    function updateLoop() {
+      const now = performance.now();
+
+      const lerpSpeed = 0.085;
+      camera.x += (camera.targetX - camera.x) * lerpSpeed;
+      camera.y += (camera.targetY - camera.y) * lerpSpeed;
+      camera.zoom += (camera.targetZoom - camera.zoom) * lerpSpeed;
+
+      const centerX = window.innerWidth / 2;
+      const centerY = window.innerHeight / 2;
+      world.style.transform = `translate3d(${centerX}px, ${centerY}px, 0) scale(${camera.zoom}) translate3d(${-camera.x}px, ${-camera.y}px, 0)`;
+
+      updateThoughtsPhysics(now);
+
+      requestAnimationFrame(updateLoop);
+    }
+
+    requestAnimationFrame(updateLoop);
+  </script>
+</body>
+</html>

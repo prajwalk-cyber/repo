@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <title>AfterClass // Games</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/afterclass-logo.svg?v=3"/>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=3"/>
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png?v=3"/>
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16x16.png?v=3"/>
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png?v=3"/>
+  <script src="/assets/game-telemetry.js" data-game="hub"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      background: #000;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    #bg-video {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      object-fit: cover;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.8s ease-in-out;
+    }
+
+    /* Cinematic dark overlay to make white text pop on any video */
+    .overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(0, 0, 0, 0.35);
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .container {
+      position: relative;
+      z-index: 2;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: clamp(24px, 4vw, 48px);
+    }
+
+    header {
+      width: 100%;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      color: rgba(255, 255, 255, 0.9);
+      text-decoration: none;
+      font-size: clamp(14px, 2vw, 17px);
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+      transition: all 0.25s ease;
+    }
+
+    .brand-logo {
+      width: clamp(32px, 3.5vw, 42px);
+      height: clamp(32px, 3.5vw, 42px);
+      border-radius: 8px;
+      object-fit: cover;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.15);
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .back-link:hover {
+      color: #ffffff;
+      opacity: 0.85;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+      transform: translateX(2px);
+    }
+
+    .back-link:hover .brand-logo {
+      transform: scale(1.04);
+      box-shadow: 0 3px 14px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.3);
+    }
+
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 60px 0;
+    }
+
+    .games-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: clamp(14px, 2vw, 24px);
+    }
+
+    .game-item {
+      display: inline-block;
+      color: #ffffff;
+      text-decoration: none;
+      font-size: clamp(24px, 3.4vw, 42px);
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      line-height: 1.2;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85), 0 0 30px rgba(0, 0, 0, 0.6);
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      width: fit-content;
+    }
+
+    .game-item:hover {
+      color: #ffffff;
+      opacity: 0.75;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85), 0 0 30px rgba(0, 0, 0, 0.6);
+      transform: translateX(8px);
+    }
+
+    /* Mobile Phone View Optimization */
+    @media (max-width: 768px) {
+      .container {
+        min-height: 100dvh;
+        padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+      }
+      main {
+        padding: 24px 0;
+      }
+      .games-list {
+        gap: 16px;
+      }
+      .game-item {
+        font-size: clamp(24px, 6.8vw, 34px);
+        letter-spacing: 1.5px;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+      }
+      .game-item:hover {
+        transform: none; /* No layout jitter on mobile tap */
+      }
+      .game-item:active {
+        opacity: 0.6;
+      }
+      .back-link {
+        font-size: 13px;
+        letter-spacing: 1px;
+        gap: 10px;
+      }
+      .brand-logo {
+        width: 32px;
+        height: 32px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <video id="bg-video" autoplay loop muted playsinline preload="auto"></video>
+  <div class="overlay"></div>
+
+  <div class="container">
+    <header>
+      <a href="https://afterclass.bond" class="back-link" title="Return to AfterClass">
+        <img src="/assets/afterclass-logo.svg?v=3" alt="AfterClass Logo" class="brand-logo"/>
+        <span>AFTERCLASS</span>
+      </a>
+    </header>
+
+    <main>
+      <ul class="games-list">
+        <li>
+          <a href="/life.html" class="game-item">ALCHEMIA</a>
+        </li>
+        <li>
+          <a href="/surprise/" class="game-item">SURPRISE</a>
+        </li>
+        <li>
+          <a href="/move/" class="game-item">MOVE</a>
+        </li>
+        <li>
+          <a href="/art/" class="game-item">ART</a>
+        </li>
+        <li>
+          <a href="/space/" class="game-item">SPACE</a>
+        </li>
+      </ul>
+    </main>
+  </div>
+
+  <script>
+    const videos = [
+      "/Background/Beach.mp4",
+      "/Background/Butterfly2.mp4",
+      "/Background/Garden.mp4",
+      "/Background/Owl.mp4",
+      "/Background/Sky.mp4",
+      "/Background/Space.mp4",
+      "/Background/Travel.mp4"
+    ];
+
+    const videoEl = document.getElementById("bg-video");
+
+    function playRandomVideo() {
+      if (!videoEl) return;
+
+      const chosen = videos[Math.floor(Math.random() * videos.length)];
+
+      // Explicitly set muted & playsinline for strict browser autoplay policies
+      videoEl.muted = true;
+      videoEl.defaultMuted = true;
+      videoEl.playsInline = true;
+      videoEl.setAttribute("muted", "");
+      videoEl.setAttribute("playsinline", "");
+      videoEl.setAttribute("autoplay", "");
+      videoEl.setAttribute("loop", "");
+
+      videoEl.src = chosen;
+      videoEl.load();
+
+      const startPlay = () => {
+        const promise = videoEl.play();
+        if (promise !== undefined) {
+          promise.then(() => {
+            videoEl.style.opacity = "1";
+          }).catch(err => {
+            // If browser autoplay policy requires user gesture, play on first interaction
+            const unlockPlay = () => {
+              videoEl.play().then(() => {
+                videoEl.style.opacity = "1";
+              }).catch(() => {});
+              window.removeEventListener("click", unlockPlay);
+              window.removeEventListener("keydown", unlockPlay);
+              window.removeEventListener("touchstart", unlockPlay);
+            };
+            window.addEventListener("click", unlockPlay, { once: true });
+            window.addEventListener("keydown", unlockPlay, { once: true });
+            window.addEventListener("touchstart", unlockPlay, { once: true });
+          });
+        }
+      };
+
+      videoEl.onloadeddata = () => {
+        videoEl.style.opacity = "1";
+        startPlay();
+      };
+
+      videoEl.onplaying = () => {
+        videoEl.style.opacity = "1";
+      };
+
+      startPlay();
+    }
+
+    // Run immediately
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", playRandomVideo);
+    } else {
+      playRandomVideo();
+    }
+  </script>
+</body>
+</html>

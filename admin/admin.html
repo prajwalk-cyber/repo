@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Server Intelligence & Analytics | AnonChat Observability Console</title>
+  <link rel="stylesheet" href="/admin/css/admin.css?v={{ cache_v }}">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Local Leaflet Map Assets for High-Performance Satellite User Map -->
+  <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+  <script src="/static/vendor/leaflet/leaflet.js"></script>
+</head>
+<body>
+  <!-- Mobile Sidebar Backdrop -->
+  <div class="sidebar-backdrop" id="sidebar-backdrop" onclick="toggleSidebar(false)" aria-hidden="true"></div>
+
+  <div class="admin-layout">
+    <!-- Left Navigation Sidebar -->
+    <aside class="admin-sidebar" id="admin-sidebar" aria-label="Admin Navigation">
+      <div class="sidebar-header">
+        <div class="sidebar-logo-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+          </svg>
+        </div>
+        <div class="sidebar-brand-text">
+          <div class="sidebar-title">Server Intelligence</div>
+          <div class="sidebar-subtitle" id="admin-campus-subtitle">{{ college.name if college else 'AnonChat' }} Operations</div>
+        </div>
+        <button class="btn-sidebar-close" onclick="toggleSidebar(false)" aria-label="Close navigation sidebar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <!-- Quick Command Bar / Search in Sidebar -->
+      <div class="sidebar-search-wrap">
+        <button class="sidebar-quick-search-btn" onclick="openCommandPalette()" aria-label="Open command palette (Ctrl+K)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <span>Search & Commands...</span>
+          <kbd>Ctrl+K</kbd>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebar-nav" aria-label="Admin Sections">
+        <div class="nav-section-label">MONITORING & CHAT</div>
+        <a class="nav-item active" data-tab="overview" onclick="switchAdminTab('overview')" role="button" tabindex="0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+          <span>Overview</span>
+        </a>
+        <a class="nav-item" data-tab="live_chat" onclick="switchAdminTab('live_chat')" role="button" tabindex="0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+          <span>Live Chat & Moderation</span>
+          <span class="nav-badge pulse-dot" id="badge-live-dot" title="Live telemetry active">●</span>
+        </a>
+        <a class="nav-item" data-tab="groups" onclick="switchAdminTab('groups')" role="button" tabindex="0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+          <span>Groups</span>
+        </a>
+        <a class="nav-item" data-tab="direct_chat" onclick="switchAdminTab('direct_chat')" role="button" tabindex="0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 8h2a2 2 0 0 1 2 2v9l-4-4h-8a2 2 0 0 1-2-2v-1"></path><path d="M3 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H7l-4 4V5z"></path></svg>
+          <span>Direct 1-1 Chats</span>
+          <span class="nav-badge-count" id="nav-direct-count">0</span>
+        </a>
+        <a class="nav-item" data-tab="geo" onclick="switchAdminTab('geo')" role="button" tabindex="0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+          <span>Geospatial Radar</span>
+        </a>
+        <a class="nav-item" data-tab="games" onclick="switchAdminTab('games')" role="button" tabindex="0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"></rect><path d="M6 12h4m-2-2v4m10-2h.01m-3-2h.01"></path></svg>
+          <span>Games</span>
+          <span class="nav-badge-count" id="nav-games-count">0</span>
+        </a>
+
+        <div class="nav-section-label">SECURITY & USER SEGMENTS</div>
+        <a class="nav-item" data-tab="threat_segments" onclick="switchAdminTab('threat_segments')" role="button" tabindex="0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+          <span>Threat & User Segments</span>
+          <span class="nav-badge-count" id="nav-threat-count">0</span>
+        </a>
+        <a class="nav-item" data-tab="premium" onclick="switchAdminTab('premium')" role="button" tabindex="0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+          <span>VIP & Web3 Intelligence</span>
+        </a>
+        <a class="nav-item" data-tab="analytics" onclick="switchAdminTab('analytics')" role="button" tabindex="0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+          <span>Traffic Analytics</span>
+        </a>
+        <a class="nav-item" data-tab="ai_mode" onclick="switchAdminTab('ai_mode')" role="button" tabindex="0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+          <span>AI Moderation & Copilot</span>
+        </a>
+        <a class="nav-item" data-tab="osint" onclick="switchAdminTab('osint')" role="button" tabindex="0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <span>Target Detail</span>
+          <span class="nav-badge-count" id="nav-target-count">0</span>
+        </a>
+
+        <div class="nav-section-label">GOVERNANCE & FEEDBACK</div>
+        <a class="nav-item" data-tab="feedback" onclick="switchAdminTab('feedback')" role="button" tabindex="0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+          <span>Feedback</span>
+          <span class="nav-badge-count" id="nav-feedback-count">0</span>
+        </a>
+        <a class="nav-item" data-tab="settings" onclick="switchAdminTab('settings')" role="button" tabindex="0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+          <span>Governance & Retention</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="host-status-indicator">
+          <span class="status-indicator-dot online" aria-hidden="true"></span>
+          <div class="host-status-text">
+            <span class="host-status-label">Host Authenticated</span>
+            <span class="host-status-ip">{{ client_ip }}</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="admin-main" id="admin-main">
+      <!-- Top Control Bar -->
+      <header class="admin-topbar">
+        <div class="topbar-left">
+          <button class="btn-sidebar-toggle" onclick="toggleSidebar()" aria-label="Toggle navigation menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+          </button>
+          <div class="topbar-title-wrap">
+            <h1 id="page-title" class="topbar-title">Overview & System Health</h1>
+            <span class="topbar-breadcrumbs" id="page-subtitle">Real-time platform telemetry and operations</span>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <!-- System Broadcast Button -->
+          <button class="btn-admin btn-admin-outline btn-admin-sm" onclick="openBroadcastModal()" title="Send System Broadcast Alert to Connected Users" aria-label="Send system broadcast">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+            <span>Broadcast</span>
+          </button>
+
+          <!-- Auto-Refresh / Real-Time Mode Selector -->
+          <div class="topbar-control-group">
+            <label for="auto-refresh-select" class="control-label">Mode:</label>
+            <select id="auto-refresh-select" class="select-admin-sm" onchange="handleAutoRefreshChange(this.value)" aria-label="Auto-refresh mode">
+              <option value="0" selected>⚡ WebSocket (Zero-Request)</option>
+              <option value="15000">15s Polling</option>
+              <option value="30000">30s Polling</option>
+            </select>
+          </div>
+
+          <!-- Theme Toggle -->
+          <button class="btn-topbar-icon" onclick="toggleAdminTheme()" title="Toggle Light/Dark Theme" aria-label="Toggle light or dark theme">
+            <svg id="theme-icon-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+            <svg id="theme-icon-light" style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+          </button>
+
+          <!-- Refresh Button -->
+          <button class="btn-admin btn-admin-outline btn-admin-sm" onclick="refreshCurrentTab()" title="Force Refresh" aria-label="Sync telemetry now">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+            <span>Sync</span>
+          </button>
+
+          <!-- Quick Detail Lookup Button -->
+          <button class="btn-admin btn-admin-primary btn-admin-sm" onclick="promptQuickOSINT()" title="Investigate Suspicious IP or User" aria-label="Launch Detail lookup">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            <span>Detail</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Dynamic Content View Container -->
+      <div id="content-view" class="admin-content-view" role="region" aria-label="Admin Content View">
+        <div class="admin-loading-skeleton">
+          <div class="skeleton-header"></div>
+          <div class="skeleton-grid">
+            <div class="skeleton-card"></div>
+            <div class="skeleton-card"></div>
+            <div class="skeleton-card"></div>
+            <div class="skeleton-card"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Command Palette Modal (Ctrl+K) -->
+  <div id="modal-command-palette" class="modal-admin-overlay" style="display:none;" onclick="if(event.target === this) closeCommandPalette()" role="dialog" aria-modal="true" aria-labelledby="command-search-input">
+    <div class="command-palette-card">
+      <div class="command-search-header">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        <input type="text" id="command-search-input" placeholder="Search tabs, IPs, sessions, or type an IP to inspect Detail..." oninput="handleCommandSearch(this.value)" autocomplete="off" aria-label="Command search input">
+        <button type="button" class="command-esc-badge" onclick="closeCommandPalette()" aria-label="Close command palette">ESC</button>
+      </div>
+      <div class="command-results-list" id="command-results-list" role="listbox">
+        <!-- Generated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- System Broadcast Dispatcher Modal -->
+  <div id="modal-broadcast" class="modal-admin-overlay" style="display:none;" onclick="if(event.target === this) closeBroadcastModal()" role="dialog" aria-modal="true" aria-labelledby="broadcast-modal-title">
+    <div class="modal-admin-card" style="max-width:560px;">
+      <div class="modal-admin-header">
+        <div class="modal-title-group">
+          <div class="modal-icon-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4V5z"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+          </div>
+          <div>
+            <h2 style="font-size:15px; font-weight:700; margin:0;" id="broadcast-modal-title">System Broadcast Dispatcher</h2>
+            <span style="font-size:12px; color:var(--text-muted);">Send real-time alerts or operational notices to active users</span>
+          </div>
+        </div>
+        <button class="btn-modal-close" onclick="closeBroadcastModal()" aria-label="Close broadcast modal">✕</button>
+      </div>
+      <div class="modal-admin-body" style="padding:16px; display:flex; flex-direction:column; gap:14px;">
+        <div class="form-grid-2">
+          <div>
+            <label for="broadcast-target-room" class="form-label">BROADCAST TARGET</label>
+            <select id="broadcast-target-room" class="select-admin" style="width:100%;">
+              <option value="">All Rooms (Global Fleet Broadcast)</option>
+              <option value="main">Main Campus Chat</option>
+              <option value="cse">CSE Stream</option>
+              <option value="ece">ECE Stream</option>
+              <option value="mech">Mechanical Stream</option>
+              <option value="civil">Civil Stream</option>
+              <option value="hostel">Hostel Board</option>
+            </select>
+          </div>
+          <div>
+            <label for="broadcast-target-audience" class="form-label">BROADCAST AUDIENCE</label>
+            <select id="broadcast-target-audience" class="select-admin" style="width:100%;">
+              <option value="all_new" selected>Every New & Current User (Sticky Global Banner)</option>
+              <option value="current_only">Currently Connected Users Only (Instant Toast)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div>
+            <label for="broadcast-severity" class="form-label">SEVERITY LEVEL</label>
+            <select id="broadcast-severity" class="select-admin" style="width:100%;">
+              <option value="INFO">INFO (Standard Announcement)</option>
+              <option value="WARNING">WARNING (Platform Notice)</option>
+              <option value="EMERGENCY">EMERGENCY (Immediate Action)</option>
+              <option value="MAINTENANCE">MAINTENANCE (Downtime Notice)</option>
+            </select>
+          </div>
+          <div>
+            <label for="broadcast-duration" class="form-label">DISPLAY DURATION</label>
+            <select id="broadcast-duration" class="select-admin" style="width:100%;">
+              <option value="10">10 Seconds Banner</option>
+              <option value="30" selected>30 Seconds Toast</option>
+              <option value="60">60 Seconds Persistent</option>
+              <option value="0">Permanent in Chat Stream</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="broadcast-message-text" class="form-label">ANNOUNCEMENT MESSAGE</label>
+          <textarea id="broadcast-message-text" class="input-admin" style="width:100%; height:90px; resize:vertical; font-family:inherit;" placeholder="Type system announcement to broadcast to active users..."></textarea>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+          <button class="btn-admin btn-admin-outline" onclick="closeBroadcastModal()">Cancel</button>
+          <button class="btn-admin btn-admin-primary" onclick="submitSystemBroadcast()">Dispatch Broadcast</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete All Messages Modal -->
+  <div id="modal-delete-all-messages" class="modal-admin-overlay" style="display:none;" onclick="if(event.target === this) closeDeleteAllMessagesModal()" role="dialog" aria-modal="true" aria-labelledby="delete-all-modal-title">
+    <div class="modal-admin-card" style="max-width:540px;">
+      <div class="modal-admin-header">
+        <div class="modal-title-group">
+          <div class="modal-icon-badge" style="background:rgba(239, 68, 68, 0.15); color:var(--danger);" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
+          </div>
+          <div>
+            <h2 style="font-size:15px; font-weight:700; margin:0;" id="delete-all-modal-title">Delete All Messages</h2>
+            <span style="font-size:12px; color:var(--text-muted);">Permanently purge messages from selected chat group or stream</span>
+          </div>
+        </div>
+        <button class="btn-modal-close" onclick="closeDeleteAllMessagesModal()" aria-label="Close delete all modal">✕</button>
+      </div>
+
+      <div class="modal-admin-body" style="padding:16px 20px; display:flex; flex-direction:column; gap:14px;">
+        <div style="font-size:12px; color:var(--text-muted);">
+          Select the scope of messages you wish to delete. The messages in the chosen group will be purged immediately from the database and all client screens.
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <!-- Option: All groups -->
+          <label style="display:flex; align-items:flex-start; gap:10px; padding:10px 12px; border:1px solid var(--border-subtle); border-radius:8px; cursor:pointer; background:var(--bg-card);" onclick="onDeleteAllScopeChange('all')">
+            <input type="radio" name="delete_all_scope" id="scope-all" value="all" checked style="margin-top:3px;">
+            <div>
+              <div style="font-weight:600; font-size:13px; color:var(--text-main);">All groups</div>
+              <div style="font-size:11px; color:var(--text-muted);">Deletes all current messages across public chat, all streams, and private groups.</div>
+            </div>
+          </label>
+
+          <!-- Option: Public group -->
+          <label style="display:flex; align-items:flex-start; gap:10px; padding:10px 12px; border:1px solid var(--border-subtle); border-radius:8px; cursor:pointer; background:var(--bg-card);" onclick="onDeleteAllScopeChange('public')">
+            <input type="radio" name="delete_all_scope" id="scope-public" value="public" style="margin-top:3px;">
+            <div>
+              <div style="font-weight:600; font-size:13px; color:var(--text-main);">Public group</div>
+              <div style="font-size:11px; color:var(--text-muted);">Deletes all current messages in the Main Campus Public Chat.</div>
+            </div>
+          </label>
+
+          <!-- Option: Streams -->
+          <label style="display:flex; align-items:flex-start; gap:10px; padding:10px 12px; border:1px solid var(--border-subtle); border-radius:8px; cursor:pointer; background:var(--bg-card);" onclick="onDeleteAllScopeChange('streams')">
+            <input type="radio" name="delete_all_scope" id="scope-streams" value="streams" style="margin-top:3px;">
+            <div style="flex:1;">
+              <div style="font-weight:600; font-size:13px; color:var(--text-main);">Streams</div>
+              <div style="font-size:11px; color:var(--text-muted);">Deletes current messages in college streams (CSE, ECE, Mech, Civil, Faculty, Hostel).</div>
+              <div id="streams-sub-selector" style="display:none; margin-top:8px;">
+                <select id="delete-stream-select" class="select-admin" style="width:100%; font-size:12px;">
+                  <option value="all_streams">All Streams (All 6 Department Streams)</option>
+                  <option value="cse">CSE Stream (Computer Science)</option>
+                  <option value="ece">ECE Stream (Electronics)</option>
+                  <option value="mech">Mechanical Stream</option>
+                  <option value="civil">Civil Stream</option>
+                  <option value="faculty">Faculty Stream</option>
+                  <option value="hostel">Hostel Board</option>
+                </select>
+              </div>
+            </div>
+          </label>
+
+          <!-- Option: Any other group -->
+          <label style="display:flex; align-items:flex-start; gap:10px; padding:10px 12px; border:1px solid var(--border-subtle); border-radius:8px; cursor:pointer; background:var(--bg-card);" onclick="onDeleteAllScopeChange('other')">
+            <input type="radio" name="delete_all_scope" id="scope-other" value="other" style="margin-top:3px;">
+            <div style="flex:1;">
+              <div style="font-weight:600; font-size:13px; color:var(--text-main);">Any other group</div>
+              <div style="font-size:11px; color:var(--text-muted);">Select or specify any dynamic, private, VIP premium, or direct group chat.</div>
+              <div id="other-groups-sub-selector" style="display:none; margin-top:8px; display:flex; flex-direction:column; gap:6px;">
+                <select id="delete-other-group-select" class="select-admin" style="width:100%; font-size:12px;">
+                  <option value="">Loading groups...</option>
+                </select>
+                <div style="font-size:11px; color:var(--text-muted); display:flex; gap:6px; align-items:center;">
+                  <span>Or Room ID:</span>
+                  <input type="text" id="delete-other-custom-room" placeholder="e.g. group_0dfad151" class="input-admin" style="flex:1; font-size:11px; padding:4px 8px;">
+                </div>
+              </div>
+            </div>
+          </label>
+        </div>
+
+        <div id="delete-all-status-msg" style="display:none; padding:8px 12px; border-radius:6px; font-size:12px;"></div>
+
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+          <button class="btn-admin btn-admin-outline" onclick="closeDeleteAllMessagesModal()">Cancel</button>
+          <button class="btn-admin btn-admin-danger" id="btn-confirm-delete-all" onclick="confirmDeleteAllMessages()">🗑️ Delete All</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detail Dossier Fullscreen Modal -->
+  <div id="modal-osint-dossier" class="modal-admin-overlay" style="display:none;" onclick="if(event.target === this) closeOSINTModal()" role="dialog" aria-modal="true" aria-labelledby="osint-modal-title">
+    <div class="modal-admin-card modal-lg">
+      <div class="modal-admin-header">
+        <div class="modal-title-group">
+          <div class="modal-icon-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+          </div>
+          <div>
+            <h2 style="font-size:15px; font-weight:700; margin:0;" id="osint-modal-title">Target Intelligence Dossier</h2>
+            <span style="font-size:12px; color:var(--text-muted);" id="osint-modal-subtitle">Query Target Investigation & Telemetry</span>
+          </div>
+        </div>
+        <button class="btn-modal-close" onclick="closeOSINTModal()" aria-label="Close Detail modal">✕</button>
+      </div>
+      <div class="modal-admin-body" id="osint-modal-body">
+        <!-- Rendered via JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- VIP Feature Purchase History Modal -->
+  <div id="modal-vip-detail" class="modal-admin-overlay" style="display:none;" onclick="if(event.target === this) closeVIPModal()" role="dialog" aria-modal="true" aria-labelledby="vip-modal-title">
+    <div class="modal-admin-card modal-lg" style="max-width:850px;">
+      <div class="modal-admin-header">
+        <div class="modal-title-group">
+          <div class="modal-icon-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+          </div>
+          <div>
+            <h2 style="font-size:15px; font-weight:700; margin:0;" id="vip-modal-title">VIP Feature & Purchase History</h2>
+            <span style="font-size:12px; color:var(--text-muted);" id="vip-modal-subtitle">Current and Previously Purchased Premium Features</span>
+          </div>
+        </div>
+        <button class="btn-modal-close" onclick="closeVIPModal()" aria-label="Close VIP modal">✕</button>
+      </div>
+      <div class="modal-admin-body" id="vip-modal-body" style="padding:16px;">
+        <!-- Rendered via JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- User / Session Detail Drawer -->
+  <div id="admin-detail-drawer" class="admin-detail-drawer" style="display:none;" role="region" aria-label="Entity Inspector">
+    <div class="drawer-header">
+      <h2 id="drawer-title" style="font-size:14px; font-weight:700; margin:0;">Entity Details</h2>
+      <button class="btn-modal-close" onclick="closeAdminDrawer()" aria-label="Close entity drawer">✕</button>
+    </div>
+    <div class="drawer-body" id="drawer-body">
+      <!-- Dynamic details -->
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="admin-toast-container" class="admin-toast-container" role="status" aria-live="polite"></div>
+
+  <script src="/admin/js/admin_portal.js?v={{ cache_v }}"></script>
+</body>
+</html>
