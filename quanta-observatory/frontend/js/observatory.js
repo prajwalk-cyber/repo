@@ -1,4 +1,4 @@
-// QUANTA Security Observatory Frontend Logic
+// QUANTA Security Observatory Frontend Logic (Hallmark Console Theme)
 
 const API_BASE = "";
 
@@ -56,16 +56,16 @@ async function loadTopology() {
       const badgeClass = (isHop1 || isTestHop) ? "badge-green" : "badge-amber";
       
       el.innerHTML = `
-        <div style="display:flex; align-items:center; gap:14px;">
+        <div style="display:flex; align-items:center; gap:var(--space-md);">
           <div class="hop-num">${hop.hop_number}</div>
           <div>
-            <div class="hop-path">${hop.source} <span style="color:var(--text-muted)">⟶</span> ${hop.destination}</div>
-            <div class="hop-meta"><strong>Transport:</strong> ${hop.transport} · <strong>Plaintext Visibility:</strong> ${hop.plaintext_visible_to}</div>
+            <div class="hop-path">${hop.source} to ${hop.destination}</div>
+            <div class="hop-meta">Transport: ${hop.transport}, Plaintext: ${hop.plaintext_visible_to}</div>
           </div>
         </div>
         <div style="text-align:right;">
           <div class="badge ${badgeClass}">${hop.key_exchange}</div>
-          <div class="hop-meta" style="margin-top:4px;"><strong>TLS Terminated:</strong> ${hop.tls_termination}</div>
+          <div class="hop-meta" style="margin-top:var(--space-3xs);">TLS Terminated: ${hop.tls_termination}</div>
         </div>
       `;
       container.appendChild(el);
@@ -87,12 +87,12 @@ async function loadStandards() {
     data.catalog.forEach(s => {
       const tr = document.createElement("tr");
       tr.innerHTML = `
-        <td style="font-family:var(--mono); font-weight:700; color:var(--accent-cyan);">${s.standard_id}</td>
-        <td><strong>${s.title}</strong><div style="color:var(--text-muted); font-size:11px;">${s.layer}</div></td>
+        <td class="font-mono val-accent" style="font-weight:var(--display-weight);">${s.standard_id}</td>
+        <td><strong>${s.title}</strong><div class="val-muted" style="font-size:var(--text-xs);">${s.layer}</div></td>
         <td>${s.scope_in_system}</td>
         <td><span class="badge badge-green">${s.conformance_status}</span></td>
-        <td style="font-size:11px;">${s.verification_evidence}</td>
-        <td><a href="${s.specification_url}" target="_blank" style="color:var(--accent-cyan); text-decoration:none;">RFC/Spec ↗</a></td>
+        <td style="font-size:var(--text-xs);">${s.verification_evidence}</td>
+        <td><a href="${s.specification_url}" target="_blank" class="val-accent">Specification</a></td>
       `;
       tbody.appendChild(tr);
     });
@@ -105,8 +105,8 @@ async function loadStandards() {
 async function runEdgeProbe() {
   const btn = document.getElementById("btn-probe-edge");
   btn.disabled = true;
-  btn.innerText = "Probing Cloudflare Edge…";
-  addLog("🚀 Probing public Cloudflare Edge (api.afterclass.bond:443)...", "info");
+  btn.innerText = "Probing Cloudflare Edge...";
+  addLog("[EDGE_PROBE] Probing public Cloudflare Edge (api.afterclass.bond:443)...", "info");
   
   try {
     const res = await fetch(`${API_BASE}/api/probe/edge`, { method: "POST" });
@@ -117,10 +117,10 @@ async function runEdgeProbe() {
     document.getElementById("edge-cipher").innerText = data.cipher_suite;
     document.getElementById("edge-cert").innerText = `${data.peer_certificate.subject_cn} (${data.peer_certificate.auth_classification})`;
     
-    addLog(`🔒 Edge Probe SUCCESS: ${data.negotiated_group} on TLS 1.3 (${data.handshake_latency_ms}ms)`, "ok");
-    addLog(`   Cipher: ${data.cipher_suite} · Verified on Cloudflare POP`, "info");
+    addLog(`[PASS] Edge Probe SUCCESS: ${data.negotiated_group} on TLS 1.3 (${data.handshake_latency_ms} ms)`, "ok");
+    addLog(`       Cipher: ${data.cipher_suite}, Verified on Cloudflare POP`, "info");
   } catch (err) {
-    addLog(`❌ Edge probe failed: ${err.message}`, "err");
+    addLog(`[FAIL] Edge probe failed: ${err.message}`, "err");
   } finally {
     btn.disabled = false;
     btn.innerText = "Probe Public Cloudflare Edge (X25519MLKEM768)";
@@ -130,23 +130,23 @@ async function runEdgeProbe() {
 async function runQuantaProbe() {
   const btn = document.getElementById("btn-probe-quanta");
   btn.disabled = true;
-  btn.innerText = "Connecting TLS 1.3 Hybrid…";
-  addLog("⚛️ Initializing isolated quanta-channel socket on 127.0.0.1...", "info");
+  btn.innerText = "Connecting TLS 1.3 Hybrid...";
+  addLog("[QUANTA_INIT] Initializing isolated quanta-channel socket on 127.0.0.1...", "info");
   
   try {
     const res = await fetch(`${API_BASE}/api/probe/quanta`, { method: "POST" });
     const data = await res.json();
     
     document.getElementById("quanta-group").innerText = data.negotiated_group;
-    document.getElementById("quanta-lat").innerText = `${data.handshake_latency_ms} ms (Roundtrip ${data.roundtrip_latency_ms}ms)`;
+    document.getElementById("quanta-lat").innerText = `${data.handshake_latency_ms} ms (Roundtrip ${data.roundtrip_latency_ms} ms)`;
     document.getElementById("quanta-framing").innerText = data.framing_protocol;
     document.getElementById("quanta-echo").innerText = data.synthetic_payload_echo;
     
-    addLog(`🔒 quanta-channel Handshake PASSED in ${data.handshake_latency_ms}ms [${data.negotiated_group}]`, "ok");
-    addLog(`   Dual-Combiner Active: FIPS 203 ML-KEM-768 + Curve25519`, "info");
-    addLog(`   Audit Invariant: 0 Private Keys Leaked | Zero Secrets in Telemetry`, "ok");
+    addLog(`[PASS] quanta-channel Handshake in ${data.handshake_latency_ms} ms [${data.negotiated_group}]`, "ok");
+    addLog(`       Dual-Combiner Active: FIPS 203 ML-KEM-768 + Curve25519`, "info");
+    addLog(`       Audit Invariant: 0 Private Keys Leaked, Zero Secrets in Telemetry`, "ok");
   } catch (err) {
-    addLog(`❌ quanta-channel test failed: ${err.message}`, "err");
+    addLog(`[FAIL] quanta-channel test failed: ${err.message}`, "err");
   } finally {
     btn.disabled = false;
     btn.innerText = "Run Local TLS 1.3 Hybrid Handshake (quanta-channel)";
@@ -156,8 +156,8 @@ async function runQuantaProbe() {
 async function runClassicalProbe() {
   const btn = document.getElementById("btn-probe-classical");
   btn.disabled = true;
-  btn.innerText = "Connecting Classical TLS…";
-  addLog("📊 Connecting classical baseline (X25519 ECDH)...", "warn");
+  btn.innerText = "Connecting Classical TLS...";
+  addLog("[CLASSICAL] Connecting classical baseline (X25519 ECDH)...", "warn");
   
   try {
     const res = await fetch(`${API_BASE}/api/probe/classical`, { method: "POST" });
@@ -166,9 +166,9 @@ async function runClassicalProbe() {
     document.getElementById("classical-group").innerText = data.negotiated_group;
     document.getElementById("classical-lat").innerText = `${data.handshake_latency_ms} ms`;
     
-    addLog(`⚠️ Classical Baseline Handshake: ${data.negotiated_group} in ${data.handshake_latency_ms}ms (Vulnerable to Shor's)`, "warn");
+    addLog(`[WARN] Classical Baseline Handshake: ${data.negotiated_group} in ${data.handshake_latency_ms} ms (Vulnerable to Shor)`, "warn");
   } catch (err) {
-    addLog(`❌ Classical probe failed: ${err.message}`, "err");
+    addLog(`[FAIL] Classical probe failed: ${err.message}`, "err");
   } finally {
     btn.disabled = false;
     btn.innerText = "Run Classical Baseline (X25519)";
@@ -178,8 +178,8 @@ async function runClassicalProbe() {
 async function runDowngradeProbe() {
   const btn = document.getElementById("btn-probe-downgrade");
   btn.disabled = true;
-  btn.innerText = "Injecting Downgrade Attack…";
-  addLog("🛡️ Simulating active MITM downgrade attack (forcing X25519 against STRICT_HYBRID)...", "warn");
+  btn.innerText = "Injecting Downgrade Attack...";
+  addLog("[SECURITY] Simulating active MITM downgrade attack (forcing X25519 against STRICT_HYBRID)...", "warn");
   
   try {
     const res = await fetch(`${API_BASE}/api/probe/downgrade`, { method: "POST" });
@@ -188,10 +188,10 @@ async function runDowngradeProbe() {
     document.getElementById("downgrade-status").innerText = data.result;
     document.getElementById("downgrade-msg").innerText = data.error_message;
     
-    addLog(`🛡️ ATTACK BLOCKED: Fail-Closed enforcement terminated connection!`, "ok");
-    addLog(`   ${data.error_message}`, "err");
+    addLog(`[BLOCKED] ATTACK BLOCKED: Fail-Closed enforcement terminated connection`, "ok");
+    addLog(`          ${data.error_message}`, "err");
   } catch (err) {
-    addLog(`❌ Downgrade simulation error: ${err.message}`, "err");
+    addLog(`[FAIL] Downgrade simulation error: ${err.message}`, "err");
   } finally {
     btn.disabled = false;
     btn.innerText = "Test Downgrade Attack Defense (Fail-Closed Verification)";
@@ -201,8 +201,8 @@ async function runDowngradeProbe() {
 async function runBenchmark() {
   const btn = document.getElementById("btn-run-benchmark");
   btn.disabled = true;
-  btn.innerText = "Running 10 Handshakes…";
-  addLog("📈 Starting 10-round comparative micro-benchmark (Classical vs Hybrid)...", "info");
+  btn.innerText = "Running 10 Handshakes...";
+  addLog("[BENCHMARK] Starting 10-round comparative micro-benchmark (Classical vs Hybrid)...", "info");
   
   try {
     const res = await fetch(`${API_BASE}/api/benchmark?rounds=10`, { method: "POST" });
@@ -213,44 +213,37 @@ async function runBenchmark() {
     document.getElementById("bench-delta").innerText = `+${data.compute_delta_ms} ms (+${data.overhead_percent}%)`;
     document.getElementById("bench-rtt").innerText = data.network_round_trips;
     
-    addLog(`📊 Benchmark Complete: Hybrid ${data.hybrid_median_ms}ms vs Classical ${data.classical_median_ms}ms`, "ok");
-    addLog(`   Median Compute Delta: +${data.compute_delta_ms}ms (${data.network_round_trips})`, "info");
+    addLog(`[BENCHMARK] Complete: Hybrid ${data.hybrid_median_ms} ms vs Classical ${data.classical_median_ms} ms`, "ok");
+    addLog(`            Median Compute Delta: +${data.compute_delta_ms} ms (${data.network_round_trips})`, "info");
   } catch (err) {
-    addLog(`❌ Benchmark failed: ${err.message}`, "err");
+    addLog(`[FAIL] Benchmark failed: ${err.message}`, "err");
   } finally {
     btn.disabled = false;
     btn.innerText = "Execute 10-Round Comparative Benchmark";
   }
 }
 
-// ── Theme Management (Vintage Rare Simple Colors) ──
+// ── Theme Management (Console Graphite / Paper) ──
 function applyTheme(theme) {
   document.documentElement.setAttribute("data-theme", theme);
-  const icon = document.getElementById("theme-toggle-icon");
   const label = document.getElementById("theme-toggle-label");
-  if (icon && label) {
-    if (theme === "vintage-light") {
-      icon.innerText = "☾";
-      label.innerText = "Bakelite Dark";
-    } else {
-      icon.innerText = "☼";
-      label.innerText = "Archival Paper";
-    }
+  if (label) {
+    label.innerText = theme === "paper" ? "Graphite" : "Paper";
   }
 }
 
 function initTheme() {
-  const saved = localStorage.getItem("quanta-theme") || "vintage-dark";
+  const saved = localStorage.getItem("quanta-theme") || "graphite";
   applyTheme(saved);
 
   const toggleBtn = document.getElementById("theme-toggle-btn");
   if (toggleBtn) {
     toggleBtn.addEventListener("click", () => {
-      const current = document.documentElement.getAttribute("data-theme") || "vintage-dark";
-      const next = current === "vintage-dark" ? "vintage-light" : "vintage-dark";
+      const current = document.documentElement.getAttribute("data-theme") || "graphite";
+      const next = current === "graphite" ? "paper" : "graphite";
       applyTheme(next);
       localStorage.setItem("quanta-theme", next);
-      addLog(`🎨 Theme switched to: ${next === "vintage-light" ? "Archival Vellum (Light)" : "Vintage Bakelite & Brass (Dark)"}`, "info");
+      addLog(`[THEME] Switched palette to: ${next}`, "info");
     });
   }
 }
@@ -276,6 +269,6 @@ document.addEventListener("DOMContentLoaded", () => {
   loadStandards();
   setInterval(refreshStatus, 4000);
   
-  addLog("🏛️ QUANTA Security Observatory Initialized in Vintage Rare Theme", "ok");
-  addLog("⚛️ OpenSSL 3.6+ Native PQC Engine Active (RFC 10024 X25519MLKEM768)", "info");
+  addLog("[INIT] QUANTA Security Observatory Initialized in Hallmark Console Theme", "ok");
+  addLog("[INIT] Native PQC Engine Active: RFC 10024 X25519MLKEM768", "info");
 });
